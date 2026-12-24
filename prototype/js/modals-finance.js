@@ -13,9 +13,9 @@
   function platformBillRiskBox(b, role) {
     const disp = App.commissionBillDisplay(b); const sup = DB.SUPPLIERS[b.supplierId];
     if (b.billStatus === 'PAID') return `<div class="risk-state-box ok">${icon('check', 'icon-lg')}<div class="grow"><div class="rsb-title">已结清 · 未触发或已解除双冻结</div><div class="rsb-desc">账单已全额核销，不再纳入逾期扫描；若该供应商无其他有效逾期账单，信用收单与钱包提现已自动恢复。</div></div>${tag('已结清', 'success')}</div>`;
-    if (b.billStatus === 'NO_PAYMENT_NEEDED') return `<div class="risk-state-box ok">${icon('check', 'icon-lg')}<div class="grow"><div class="rsb-title">无需缴费 · 负数净额已结转下月</div><div class="rsb-desc">本期净额 ${money(b.rawNetAmount)} ≤ ¥0.00，自动免缴且不触发催收、逾期或冻结；剩余负数 -${money(b.carryToNextMonth || Math.abs(b.rawNetAmount))} 生成 <code>CARRY_OVER</code> 明细自动结转至下月抵扣。</div></div>${tag('无需缴费', 'info')}</div>`;
+    if (b.billStatus === 'NO_PAYMENT_NEEDED') return `<div class="risk-state-box ok">${icon('check', 'icon-lg')}<div class="grow"><div class="rsb-title">无需缴费 · 负数净额已结转下月</div><div class="rsb-desc">本期净额 ${money(b.rawNetAmount)} ≤ ¥0.00，自动免缴且不触发催收、逾期或冻结；剩余负数 -${money(b.carryToNextMonth || Math.abs(b.rawNetAmount))} 自动结转至下月抵扣。</div></div>${tag('无需缴费', 'info')}</div>`;
     const extActive = b.extendDeadline && b.extendDeadline >= today();
-    if (extActive) return `<div class="risk-state-box ext">${icon('clock', 'icon-lg')}<div class="grow"><div class="rsb-title">已展期（至 ${b.extendDeadline}）· 展期内已临时解除双冻结</div><div class="rsb-desc">展期截止日当天 23:59:59 前每日 00:05 扫描任务均跳过本账单；到期日次日 00:05 仍未结清将自动重新冻结信用收单与钱包提现（AUTO_EXTEND_REFREEZE），允许再次展期并追加审计日志。</div></div>${tag(disp.label, 'primary')}</div>`;
+    if (extActive) return `<div class="risk-state-box ext">${icon('clock', 'icon-lg')}<div class="grow"><div class="rsb-title">已展期（至 ${b.extendDeadline}）· 展期内已临时解除双冻结</div><div class="rsb-desc">展期截止日当天 23:59:59 前每日 00:05 扫描任务均跳过本账单；到期日次日 00:05 仍未结清将自动重新冻结信用收单与钱包提现，允许再次展期并追加审计日志。</div></div>${tag(disp.label, 'primary')}</div>`;
     if (App.commissionBillEffectiveOverdue(b)) return `<div class="risk-state-box">${icon('warning', 'icon-lg')}<div class="grow"><div class="rsb-title">已逾期未结清 · 已触发双冻结</div><div class="rsb-desc">每月 16 日 00:05 首次扫描、每日 00:05 补扫：该账单未结清且未处于有效展期，已冻结店铺「信用收单」与「个人中心 → 我的钱包」整体提现权限（仅拦截新提现，不影响冻结前已提交至连连的在途提现）。</div></div>${tag('已逾期', 'danger')}</div>`;
     return `<div class="risk-state-box ok">${icon('clock', 'icon-lg')}<div class="grow"><div class="rsb-title">${disp.label} · 尚未到期</div><div class="rsb-desc">当前未缴余额 ${money(b.unpaidAmount)}，缴费截止日 ${b.dueDate}；请在截止日前完成线下对公打款并由平台财务核销入账，待审核回单不视同已缴清。</div></div>${tag(disp.label, disp.type)}</div>`;
   }
@@ -46,33 +46,33 @@
           <div class="kv-item"><span class="k">出账日期</span><span class="v">${b.issueDate}（次月 1 日 02:00 出账）</span></div>
           <div class="kv-item"><span class="k">缴费截止日</span><span class="v">${b.dueDate}（当月 15 日）</span></div>
           <div class="kv-item"><span class="k">账单状态</span><span class="v">${tag(disp.label, disp.type)}</span></div>
-          <div class="kv-item"><span class="k">是否逾期（账单标记）</span><span class="v">${b.isOverdue ? '<span class="text-red">是（isOverdue = true）</span>' : '否'}</span></div>
+          <div class="kv-item"><span class="k">是否逾期（账单标记）</span><span class="v">${b.isOverdue ? '<span class="text-red">是</span>' : '否'}</span></div>
           <div class="kv-item"><span class="k">特批展期截止日</span><span class="v">${b.extendDeadline ? `${b.extendDeadline}${b.extendDeadline >= today() ? '（有效展期）' : '（已过期）'}` : '—'}</span></div>
           <div class="kv-item"><span class="k">原始净额</span><span class="v">${App.moneySigned(b.rawNetAmount)}</span></div>
-          ${b.billStatus === 'NO_PAYMENT_NEEDED' ? `<div class="kv-item" style="grid-column:1/-1;"><span class="k">结转下月</span><span class="v text-orange">已生成 CARRY_OVER 明细 -${money(b.carryToNextMonth || 300)}，归属 2027-02 账期，出账时自动抵扣；若后续无新信用订单则按月滚存，平台线下退佣后由财务登记清零。</span></div>` : ''}
+          ${b.billStatus === 'NO_PAYMENT_NEEDED' ? `<div class="kv-item" style="grid-column:1/-1;"><span class="k">结转下月</span><span class="v text-orange">已生成负数结转明细 -${money(b.carryToNextMonth || 300)}，归属 2027-02 账期，出账时自动抵扣；若后续无新信用订单则按月滚存，平台线下退佣后由财务登记清零。</span></div>` : ''}
         </div>
       </div>
       <div class="drawer-section"><div class="drawer-section-title">平台官方对公收款账户</div>
         <div class="m07-account-card" style="margin-bottom:0;"><div class="ma-head"><div class="ma-title">${icon('bank', 'icon-sm')}月结佣金缴费专用账户</div><button type="button" class="copy-text" data-copy="${App.formatAcct(pb.accountNo)}" data-copy-tip="已复制平台收款账号">${icon('copy', 'icon-sm')}一键复制账号</button></div><div class="ma-body" style="font-size:12px;line-height:1.8;"><b>${esc(pb.accountName)}</b>　·　${esc(pb.bank)}<br>对公账号：<b class="num">${esc(App.formatAcct(pb.accountNo))}</b>　·　财务联系电话：${esc(pb.phone)}</div></div>
-        <div class="form-help">${icon('info', 'icon-sm')} 供应商线下对公打款后，由平台财务审核回单或主动登记核销；核销流水 <code>CREC...</code> 只插不改。${role === 'seller' ? ' 可在「平台佣金账单」页上传缴费回单或合并多月欠费缴费。' : ''}</div>
+        <div class="form-help">${icon('info', 'icon-sm')} 供应商线下对公打款后，由平台财务审核回单或主动登记核销；核销流水生成后不可修改。${role === 'seller' ? ' 可在「平台佣金账单」页上传缴费回单或合并多月欠费缴费。' : ''}</div>
       </div>`;
-    const typeMeta = { CHARGE: ['正向计提', 'CHARGE', 'detail-type-charge'], REFUND_DEDUCT: ['退佣冲减', 'REFUND_DEDUCT', 'detail-type-refund'], CARRY_OVER: ['负数结转', 'CARRY_OVER', 'detail-type-carry'] };
+    const typeMeta = { CHARGE: ['正向计提', '', 'detail-type-charge'], REFUND_DEDUCT: ['退佣冲减', '', 'detail-type-refund'], CARRY_OVER: ['负数结转', '', 'detail-type-carry'] };
     const detailPanel = `<div class="drawer-section">
-        <div class="flex-between mb-8 gap-8 wrap"><div class="drawer-section-title" style="margin-bottom:0;">${b.billingMonth} 账期佣金明细<span class="text-sm muted" style="font-weight:400;margin-left:6px;">按订单明细行 orderLineId 粒度 · 只插不改</span></div><button type="button" class="btn btn-sm" id="d03-export-detail">${icon('download', 'icon-sm')}导出本月明细 CSV</button></div>
+        <div class="flex-between mb-8 gap-8 wrap"><div class="drawer-section-title" style="margin-bottom:0;">${b.billingMonth} 账期佣金明细<span class="text-sm muted" style="font-weight:400;margin-left:6px;">按订单明细行统计 · 记录不可修改</span></div><button type="button" class="btn btn-sm" id="d03-export-detail">${icon('download', 'icon-sm')}导出本月明细 CSV</button></div>
         ${allRows.length ? `<div class="table-wrap"><table class="el-table compact d03-detail-table">
           <colgroup><col style="width:122px"><col><col style="width:74px"><col style="width:48px"><col style="width:78px"><col style="width:64px"><col style="width:92px"></colgroup>
-          <thead><tr><th>明细编号 / 类型 / 时间</th><th>来源单据号 / 说明 / 订单行ID</th><th class="num">计费基数</th><th class="num">费率</th><th class="num">佣金额</th><th>归属账期月</th><th>出账状态 / 关联账单</th></tr></thead>
+          <thead><tr><th>明细编号 / 类型 / 时间</th><th>来源单据号 / 说明 / 订单行号</th><th class="num">计费基数</th><th class="num">费率</th><th class="num">佣金额</th><th>归属账期月</th><th>出账状态 / 关联账单</th></tr></thead>
           <tbody>${allRows.map(d => { const meta = typeMeta[d.itemType] || [d.itemType, d.itemType, 'tag-info']; const carryNext = d.itemType === 'CARRY_OVER' && d.billingMonth !== b.billingMonth; return `<tr class="${carryNext ? 'row-highlight' : ''}">
-            <td><div class="bill-no" style="font-size:11px;">${d.detailNo}</div><div class="mt-4"><span class="tag ${meta[2]}" style="height:auto;line-height:1.25;padding:2px 5px;font-size:10px;display:inline-flex;flex-direction:column;align-items:flex-start;white-space:normal;">${meta[0]}<span style="font-size:8px;opacity:.8;">${meta[1]}</span></span></div><div class="sub-line">${esc(d.createdAt)}</div></td>
-            <td><div class="cell-main" style="font-weight:500;">${esc(d.sourceDocNo)}</div><div class="sub-line" style="white-space:normal;line-height:1.45;">${esc(d.desc || '')}</div><div class="sub-line">订单行ID：${esc(d.sourceLineId)}</div></td>
+            <td><div class="bill-no" style="font-size:11px;">${d.detailNo}</div><div class="mt-4"><span class="tag ${meta[2]}" style="height:auto;line-height:1.25;padding:2px 5px;font-size:10px;display:inline-flex;flex-direction:column;align-items:flex-start;white-space:normal;">${meta[0]}${meta[1] ? `<span style="font-size:8px;opacity:.8;">${meta[1]}</span>` : ''}</span></div><div class="sub-line">${esc(d.createdAt)}</div></td>
+            <td><div class="cell-main" style="font-weight:500;">${esc(d.sourceDocNo)}</div><div class="sub-line" style="white-space:normal;line-height:1.45;">${esc(d.desc || '')}</div><div class="sub-line">订单行号：${esc(d.sourceLineId)}</div></td>
             <td class="num">${d.baseAmount == null ? '<span class="muted">—</span>' : money(d.baseAmount)}</td>
             <td class="num">${d.commissionRate == null ? '<span class="muted">—</span>' : Number(d.commissionRate).toFixed(2) + '%'}</td>
             <td class="num"><b class="${d.commissionAmount < 0 ? 'text-red' : ''}">${App.moneySigned(d.commissionAmount)}</b></td>
             <td><b class="nowrap">${d.billingMonth}</b>${carryNext ? '<div class="sub-line" style="color:#C47C18;">结转下期</div>' : ''}</td>
-            <td>${d.billBindStatus === 'BILLED' ? tag('已出账', 'success') : tag('未出账', 'warning')}<div class="sub-line" style="white-space:normal;line-height:1.4;">${d.commissionBillNo || (d.itemType === 'CARRY_OVER' ? '结转下期，不归本账单' : '未出账 UNBILLED')}</div></td>
+            <td>${d.billBindStatus === 'BILLED' ? tag('已出账', 'success') : tag('未出账', 'warning')}<div class="sub-line" style="white-space:normal;line-height:1.4;">${d.commissionBillNo || (d.itemType === 'CARRY_OVER' ? '结转下期，不归本账单' : '未出账')}</div></td>
           </tr>`; }).join('')}</tbody>
         </table></div>` : emptyState('该账期暂无佣金明细')}
-        <div class="info-box mt-8" style="line-height:1.8;">${icon('info', 'icon-sm')} <b>口径：</b>正向计提取确认收货所属月份，退佣取退款完成所属月份；若所属月份已出账则自动顺延至当前未出账的下月。退佣金额 = <code>-MIN(ROUND(行商品退款额 × 固化费率, 2), 该行剩余可退佣金)</code>；<b>运费不参与计佣、退运费不冲佣</b>，单行累计退佣不超过该行正向计提总额。</div>
+        <div class="info-box mt-8" style="line-height:1.8;">${icon('info', 'icon-sm')} <b>口径：</b>正向计提取确认收货所属月份，退佣取退款完成所属月份；若所属月份已出账则自动顺延至当前未出账的下月。退佣金额按该行商品退款额乘以固化费率计算，并以该行剩余可退佣金为上限（四舍五入保留两位小数）；<b>运费不参与计佣、退运费不冲佣</b>，单行累计退佣不超过该行正向计提总额。</div>
       </div>`;
     const recRows = (b.records || []).length ? (b.records || []).slice().sort((a, c) => String(c.createdAt).localeCompare(String(a.createdAt))).map(r => `<tr>
         <td><div class="bill-no" style="font-size:11px;">${r.verifyNo}</div><div class="sub-line">${r.verifySource === 'SUPPLIER_VOUCHER_AUDIT' ? '供应商回单审核' : '平台财务主动登记'}</div><div class="sub-line">${esc(r.operator || '—')}</div><div class="sub-line">${esc(r.createdAt)}</div></td>
@@ -82,17 +82,17 @@
         <td class="nowrap">${esc(r.bankRefNo)}</td>
         <td style="white-space:normal;line-height:1.5;">${esc(r.remark || '—')}</td>
       </tr>`).join('') : '';
-    const historyPanel = `<div class="drawer-section"><div class="drawer-section-title">平台核销流水（只插不改 CREC...）</div>${(b.records || []).length ? `<div class="table-wrap"><table class="el-table compact d03-detail-table">
+    const historyPanel = `<div class="drawer-section"><div class="drawer-section-title">平台核销流水（记录不可修改）</div>${(b.records || []).length ? `<div class="table-wrap"><table class="el-table compact d03-detail-table">
         <colgroup><col style="width:112px"><col style="width:78px"><col style="width:74px"><col style="width:74px"><col style="width:140px"><col></colgroup>
         <thead><tr><th>核销流水号 / 来源 / 核销人</th><th>关联凭证号</th><th class="num">本次核销金额</th><th>收款日期</th><th>银行流水号</th><th>备注</th></tr></thead><tbody>${recRows}</tbody></table></div>` : emptyState('暂无缴费核销流水')}
-        <div class="info-box mt-8">${icon('lock', 'icon-sm')} 核销流水、缴费凭证与罚金日志均 Append-Only；核销成功后按 <code>(supplierId, 有效逾期账单数)</code> 即时重算双冻结位，归零则自动解冻并追加 <code>AUTO_PAID_RELEASE</code> 日志。</div></div>
-      <div class="drawer-section"><div class="drawer-section-title">供应商缴费凭证历史（CVCH...）</div>${vouchers.length ? vouchers.map(v => `<div class="info-box mb-8" style="font-size:12.5px;line-height:1.8;">
+        <div class="info-box mt-8">${icon('lock', 'icon-sm')} 核销流水、缴费凭证与罚金日志均不可修改或删除；核销成功后按该供应商有效逾期账单数即时重算，归零则自动解冻并记录解冻日志。</div></div>
+      <div class="drawer-section"><div class="drawer-section-title">供应商缴费凭证历史</div>${vouchers.length ? vouchers.map(v => `<div class="info-box mb-8" style="font-size:12.5px;line-height:1.8;">
           <div class="flex-between gap-8 wrap"><b>${v.voucherNo} ${voucherBadge(v)}</b><span class="muted">提交 ${esc(v.submitTime)}</span></div>
           申报金额：<b>${money(v.voucherAmount)}</b>　实核总额：<b>${v.verifiedTotalAmount == null ? '—' : money(v.verifiedTotalAmount)}</b>　打款日期：${v.payDate}${v.receiveDate ? `　收款日期：${v.receiveDate}` : ''}<br>
           银行流水号：${esc(v.bankRefNo)}　回单：${v.images} 张　合并账单：${v.allocations.map(a => `${a.commissionBillNo}（申报 ${money(a.applyAmount)}${a.verifiedAmount == null ? '' : ' / 实核 ' + money(a.verifiedAmount)}）`).join('；')}<br>
           ${v.auditStatus === 'REJECTED' ? `<span class="text-red">驳回原因：${esc(v.rejectReason || '—')}</span>` : v.diffReason ? `<span class="text-orange">财务差异说明：${esc(v.diffReason)}</span>` : v.auditStatus === 'PENDING_AUDIT' ? '<span class="muted">待平台财务审核；待审核回单不视同已缴清、不豁免逾期冻结。</span>' : v.auditStatus === 'CLOSED_BY_MANUAL_VERIFY' ? '<span class="muted">已由平台财务主动核销关闭并通知供应商。</span>' : '<span class="muted">审核通过，无差异。</span>'}
           <div class="mt-8"><button type="button" class="link-btn" data-d03-vtoggle="${v.voucherNo}">${icon('eye', 'icon-sm')}查看回单 / 收起</button></div>
-          <div class="mt-8 hidden" data-d03-vreceipt="${v.voucherNo}">${receiptPaper({ title: '网上银行电子回单', bank: pb.bank + ' · 演示占位', amount: v.voucherAmount, payer: sup.name, payee: pb.accountName, payeeAccount: App.formatAcct(pb.accountNo), bankRefNo: v.bankRefNo, payDate: v.payDate, purpose: '平台月结佣金缴费' })}</div>
+          <div class="mt-8 hidden" data-d03-vreceipt="${v.voucherNo}">${receiptPaper({ title: '网上银行电子回单', bank: pb.bank, amount: v.voucherAmount, payer: sup.name, payee: pb.accountName, payeeAccount: App.formatAcct(pb.accountNo), bankRefNo: v.bankRefNo, payDate: v.payDate, purpose: '平台月结佣金缴费' })}</div>
         </div>`).join('') : `<div class="empty-inline">暂无缴费凭证记录</div>`}</div>`;
     const body = `<div class="sub-tabs" data-d03-tabs><button class="stab active" data-d03-tab="overview">账单概览与风控状态</button><button class="stab" data-d03-tab="detail">本月佣金明细${allRows.length ? `（${allRows.length}）` : ''}</button><button class="stab" data-d03-tab="history">缴费凭证与核销流水${(b.records || []).length || vouchers.length ? `（${(b.records || []).length + vouchers.length}）` : ''}</button></div>
       <div data-d03-panel="overview">${overview}</div><div data-d03-panel="detail" class="hidden">${detailPanel}</div><div data-d03-panel="history" class="hidden">${historyPanel}</div>`;
@@ -109,7 +109,7 @@
         overlay.querySelectorAll('[data-d03-vtoggle]').forEach(btn => btn.addEventListener('click', () => { const el = overlay.querySelector(`[data-d03-vreceipt="${btn.dataset.d03Vtoggle}"]`); if (el) el.classList.toggle('hidden'); }));
         const exportBtn = overlay.querySelector('#d03-export-detail');
         if (exportBtn) exportBtn.addEventListener('click', () => {
-          App.downloadCSV(`月结佣金明细_${b.commissionBillNo}.csv`, ['明细编号', '供应商', '归属账期月', '明细类型', '来源单据号', '订单行ID', '折后行实付额/计费基数', '固化佣金比例', '佣金额', '出账状态', '关联账单号', '时间', '说明'], allRows.map(d => [d.detailNo, sup.name, d.billingMonth, d.itemType, d.sourceDocNo, d.sourceLineId, d.baseAmount == null ? '' : d.baseAmount, d.commissionRate == null ? '' : d.commissionRate + '%', d.commissionAmount, d.billBindStatus, d.commissionBillNo || '—', d.createdAt, d.desc || '']));
+          App.downloadCSV(`月结佣金明细_${b.commissionBillNo}.csv`, ['明细编号', '供应商', '归属账期月', '明细类型', '来源单据号', '订单行号', '折后行实付额/计费基数', '固化佣金比例', '佣金额', '出账状态', '关联账单号', '时间', '说明'], allRows.map(d => [d.detailNo, sup.name, d.billingMonth, (typeMeta[d.itemType] || [d.itemType])[0], d.sourceDocNo, d.sourceLineId, d.baseAmount == null ? '' : d.baseAmount, d.commissionRate == null ? '' : d.commissionRate + '%', d.commissionAmount, d.billBindStatus === 'BILLED' ? '已出账' : '未出账', d.commissionBillNo || '—', d.createdAt, d.desc || '']));
         });
       }
     });
@@ -175,7 +175,7 @@
     let topHtml = '';
     if (isAudit) {
       topHtml = `<div class="m06-receipt-layout">
-          <div class="receipt-preview">${receiptPaper({ title: '网上银行电子回单', bank: pb.bank + ' · 电子回单（演示占位）', amount: voucher.voucherAmount, payer: supplier.name, payee: pb.accountName, payeeAccount: App.formatAcct(pb.accountNo), bankRefNo: voucher.bankRefNo, payDate: voucher.payDate, purpose: '平台月结佣金缴费' })}<div class="text-sm muted mt-8" style="text-align:center;">回单共 ${voucher.images} 张 · 请核对银行流水号、金额与到账日期</div></div>
+          <div class="receipt-preview">${receiptPaper({ title: '网上银行电子回单', bank: pb.bank, amount: voucher.voucherAmount, payer: supplier.name, payee: pb.accountName, payeeAccount: App.formatAcct(pb.accountNo), bankRefNo: voucher.bankRefNo, payDate: voucher.payDate, purpose: '平台月结佣金缴费' })}<div class="text-sm muted mt-8" style="text-align:center;">回单共 ${voucher.images} 张 · 请核对银行流水号、金额与到账日期</div></div>
           <div class="m06-meta-list">
             <div><span class="ml-k">缴费凭证号</span><b>${voucher.voucherNo}</b></div>
             <div><span class="ml-k">提交时间</span>${esc(voucher.submitTime)}</div>
@@ -189,7 +189,7 @@
           </div>
         </div>`;
     } else {
-      topHtml = `${pendingVouchers.length ? `<div class="alert alert-warning mb-12">${icon('warning')}<div><b>所选账单存在供应商已上传的待审核缴费凭证，建议优先审核：</b>${pendingVouchers.map(v => `${v.voucherNo}（${money(v.voucherAmount)}）`).join('、')}。<br>若财务仍确认主动登记核销，且核销后对应账单未缴余额归零，系统将自动关闭对应待审凭证（状态置为「已由主动核销关闭」CLOSED_BY_MANUAL_VERIFY）并通知供应商，避免僵尸待审单。</div></div>` : ''}
+      topHtml = `${pendingVouchers.length ? `<div class="alert alert-warning mb-12">${icon('warning')}<div><b>所选账单存在供应商已上传的待审核缴费凭证，建议优先审核：</b>${pendingVouchers.map(v => `${v.voucherNo}（${money(v.voucherAmount)}）`).join('、')}。<br>若财务仍确认主动登记核销，且核销后对应账单未缴余额归零，系统将自动关闭对应待审凭证（状态置为「已由主动核销关闭」）并通知供应商，避免僵尸待审单。</div></div>` : ''}
         <div class="info-box blue mb-12">${icon('info', 'icon-sm')} 平台财务主动登记收款核销：核对平台官方账户银行到账后，直接登记实收金额、收款日期与银行流水号，一步完成核销与状态流转；支持全额或分次部分核销，免供应商传图。</div>`;
     }
     const allocRowsHtml = rows.map(r => {
@@ -198,7 +198,7 @@
       if (isAudit) {
         if (unpaid <= 0.004) { hint = '该账单已无未缴余额（已结清 / 无需缴费），本次核销额只能为 0.00，不生成核销流水；请驳回或线下退还供应商'; hintCls = 'row-danger-text'; }
         else if (unpaid < r.applyAmount - 0.004) { hint = `最新未缴余额低于申报额，请按最新未缴余额 ${money(unpaid)} 核销，超出部分 ${money(round2(r.applyAmount - unpaid))} 线下退还供应商`; hintCls = 'row-warn-text'; }
-        else hint = '申报额未超过最新未缴余额；可按申报额核销，也可按实际到账改额（支持改为 0.00，该行不生成 CREC 流水）';
+        else hint = '申报额未超过最新未缴余额；可按申报额核销，也可按实际到账改额（支持改为 0.00，该行不生成核销流水）';
       } else hint = '可修改为部分核销：须 0.01 ≤ 本次核销额 ≤ 最新未缴余额；0 元行不生成核销流水';
       return `<tr data-com-row="${key}">
         <td><div class="bill-no" style="font-size:12px;">${key}</div><div class="cell-sub">${b.billingMonth} 账期 · 出账 ${b.issueDate} · 截止 ${b.dueDate}</div></td>
@@ -216,17 +216,17 @@
         ${isAudit ? `<span class="cb-item">申报总额 <strong>${money(voucher.voucherAmount)}</strong></span><span class="cb-item">本次实核总额 <strong class="blue" id="m10-total">¥0.00</strong></span><span class="cb-item">差异额 <strong id="m10-diff">¥0.00</strong></span>` : `<span class="cb-item">账单张数 <strong>${rows.length} 张</strong></span><span class="cb-item">本次实核总额 <strong class="blue" id="m10-total">¥0.00</strong></span><span class="cb-item">预计解除逾期 <strong id="m10-release">¥0.00</strong></span>`}
       </div>
       <div class="form-row mt-12">
-        <div class="form-item"><label class="form-label"><span class="req">*</span>${isAudit ? '收款日期（默认带出供应商 payDate）' : '收款日期'}</label><input type="date" class="input" id="m10-receiveDate" min="${latestIssueDate}" max="${today()}" value="${state.receiveDate}"><div class="form-help">自然日校验：MAX(所选账单出账日 ${latestIssueDate}) ≤ 收款日期 ≤ 今天（${today()}），可按实际银行到账日微调。</div><div class="form-error hidden" id="m10-date-err"></div></div>
-        ${isAudit ? `<div class="form-item"><label class="form-label">银行流水号（凭证带出）</label><input class="input" value="${esc(voucher.bankRefNo)}" readonly><div class="form-help">核销后将写入只插不改流水 <code>CREC...</code>，并按 <code>verifyNo</code> 记录核销来源与操作人。</div></div>`
+        <div class="form-item"><label class="form-label"><span class="req">*</span>${isAudit ? '收款日期（默认带出供应商打款日期）' : '收款日期'}</label><input type="date" class="input" id="m10-receiveDate" min="${latestIssueDate}" max="${today()}" value="${state.receiveDate}"><div class="form-help">收款日期不得早于所选账单最晚出账日（${latestIssueDate}），且不得晚于今天（${today()}），可按实际银行到账日微调。</div><div class="form-error hidden" id="m10-date-err"></div></div>
+        ${isAudit ? `<div class="form-item"><label class="form-label">银行流水号（凭证带出）</label><input class="input" value="${esc(voucher.bankRefNo)}" readonly><div class="form-help">核销后将生成平台核销流水，并记录核销来源与操作人。</div></div>`
           : `<div class="form-item"><label class="form-label"><span class="req">*</span>银行流水号</label><input class="input" id="m10-bankRef" maxlength="40" placeholder="请填写平台对公账户到账流水号（6~40 位字母/数字/短横线）"><div class="form-error hidden" id="m10-bank-err"></div></div>`}
       </div>
       ${isAudit ? `<div id="m10-diff-box" class="m06-diff-box hidden"><div class="form-item" style="margin-bottom:10px;"><label class="form-label"><span class="req">*</span>差异说明（实核总额与申报总额不一致时必填，5~200 字）<span class="char-count"><span id="m10-diff-count">0</span>/200</span></label><textarea class="textarea" id="m10-diffReason" maxlength="200" rows="2" placeholder="请说明差异原因，将透传给供应商端查看，例如：本次按最新未缴余额核销，单行改为 0.00，多收差额已协商线下退还"></textarea><div class="form-error hidden" id="m10-diff-err"></div></div></div>` : ''}
       <div class="form-item" style="margin-bottom:6px;"><label class="form-label">备注（选填，最多 100 字）</label><input class="input" id="m10-remark" maxlength="100" placeholder="选填，例如：核对平台官方账户到账流水无误" value="${esc(state.remark)}"></div>
-      ${!isAudit ? `<div class="form-item" style="margin-bottom:6px;"><label class="form-label">上传银行回单（选填）</label><div class="flex-center gap-8 wrap"><input type="file" id="m10-file" accept="image/*,.pdf" style="display:none;"><button type="button" class="btn btn-sm" id="m10-file-demo-btn">${icon('upload', 'icon-sm')}使用示例回单（演示）</button><span class="text-sm muted">主动登记免传图；可选上传银行回单留档（最多 3 张）</span></div><div id="m10-chips"></div></div>` : ''}
+      ${!isAudit ? `<div class="form-item" style="margin-bottom:6px;"><label class="form-label">上传银行回单（选填）</label><div class="flex-center gap-8 wrap"><input type="file" id="m10-file" accept="image/*,.pdf" style="display:none;"><button type="button" class="btn btn-sm" id="m10-file-demo-btn">${icon('upload', 'icon-sm')}使用示例回单</button><span class="text-sm muted">主动登记免传图；可选上传银行回单留档（最多 3 张）</span></div><div id="m10-chips"></div></div>` : ''}
       <div id="m10-summary-err" class="form-error hidden" style="margin-top:8px;"></div>`;
     App.openModal({
       title: isAudit ? '审核佣金缴费凭证并核销' : '主动登记收款核销（平台佣金）', subtitle: `${esc(supplier.name)} · ${isAudit ? voucher.voucherNo : rows.map(r => r.bill.commissionBillNo).join('、')}`, size: 'xl', body,
-      footer: `<span class="footer-left">整张凭证 Σ 核销额须 ≥ ¥0.01 且至少 1 笔 &gt; 0；0.00 元行不生成 CREC 流水；核销后自动重算有效逾期账单与双冻结</span><button class="btn" data-close-btn>取消</button>${isAudit ? `<button class="btn btn-danger-plain" id="m10-reject">驳回凭证</button>` : ''}<button class="btn btn-primary" id="m10-confirm">${isAudit ? '确认核销' : '确认主动登记核销'}</button>`,
+      footer: `<button class="btn" data-close-btn>取消</button>${isAudit ? `<button class="btn btn-danger-plain" id="m10-reject">驳回凭证</button>` : ''}<button class="btn btn-primary" id="m10-confirm">${isAudit ? '确认核销' : '确认主动登记核销'}</button>`,
       closeOnDim: false,
       mount(overlay, close) {
         const q = s => overlay.querySelector(s);
@@ -296,10 +296,10 @@
           const diffReason = Math.abs(diff) > 0.004 ? (diffReasonEl.value || '').trim() : '';
           const res = processCommissionVerify({ voucher: isAudit ? voucher : null, rows: actualRows, receiveDate: dateEl.value, diffReason, remark: state.remark || '', opts: { manual: !isAudit, bankRefNo: bankRefEl ? bankRefEl.value.trim() : '' } });
           close(); App.refresh();
-          let msg = `核销成功（${operatorLabel}）：本次实核 ${money(res.verifiedTotal)}，生成 ${res.count} 条平台核销流水 CREC`;
-          if (res.autoClosed.length) msg += `；已自动关闭待审凭证 ${res.autoClosed.join('、')}（CLOSED_BY_MANUAL_VERIFY）`;
+          let msg = `核销成功（${operatorLabel}）：本次实核 ${money(res.verifiedTotal)}，生成 ${res.count} 条平台核销流水`;
+          if (res.autoClosed.length) msg += `；已自动关闭待审凭证 ${res.autoClosed.join('、')}`;
           App.toast(msg, 'success', 4200);
-          if (res.unfrozen.length) setTimeout(() => App.toast(`${res.unfrozen.map(id => App.supplierName(id)).join('、')} 有效逾期账单归零，已自动解除信用收单与钱包提现双冻结（AUTO_PAID_RELEASE）`, 'success', 4000), 420);
+          if (res.unfrozen.length) setTimeout(() => App.toast(`${res.unfrozen.map(id => App.supplierName(id)).join('、')} 有效逾期账单归零，已自动解除信用收单与钱包提现双冻结`, 'success', 4000), 420);
         });
         const rejectBtn = q('#m10-reject');
         if (rejectBtn) rejectBtn.addEventListener('click', () => { close(); App.modals.rejectVoucher({ type: 'com', voucherNo: voucher.voucherNo }); });
@@ -326,12 +326,12 @@
         <div class="rb-item"><div class="rb-label">未缴金额</div><div class="rb-value" style="color:#E6A23C;">${money(b.unpaidAmount)}</div></div>
         <div class="rb-item"><div class="rb-label">原缴费截止日</div><div class="rb-value">${b.dueDate}</div></div>
       </div>
-      ${b.extendDeadline && b.extendDeadline >= today() ? `<div class="alert alert-info mb-12">${icon('info')}<div><b>该账单当前已展期至 ${b.extendDeadline}，本次为再次展期。</b>每次展期均须重新选择满足区间的截止日、填写不少于 5 字原因并追加 <code>SUPPLIER_PENALTY_LOG</code> 审计日志；原展期记录永久保留。</div></div>` : `<div class="alert alert-warning mb-12">${icon('warning')}<div><b>该账单已逾期未结清（当前状态：${esc(disp.label)}）。</b>特批展期将临时解除该账单引发的信用收单与钱包提现双冻结；展期到期次日 00:05 仍未结清将自动重新冻结（AUTO_EXTEND_REFREEZE）。</div></div>`}
+      ${b.extendDeadline && b.extendDeadline >= today() ? `<div class="alert alert-info mb-12">${icon('info')}<div><b>该账单当前已展期至 ${b.extendDeadline}，本次为再次展期。</b>每次展期均须重新选择满足区间的截止日、填写不少于 5 字原因并追加审计日志；原展期记录永久保留。</div></div>` : `<div class="alert alert-warning mb-12">${icon('warning')}<div><b>该账单已逾期未结清（当前状态：${esc(disp.label)}）。</b>特批展期将临时解除该账单引发的信用收单与钱包提现双冻结；展期到期次日 00:05 仍未结清将自动重新冻结。</div></div>`}
       <div class="form-item">
         <div class="form-label"><span class="req">*</span>展期截止日</div>
         <div class="term-chips" id="m11-chips" style="margin-left:0;margin-bottom:8px;flex-wrap:wrap;">${quick.map(x => `<button type="button" class="term-chip" data-deadline="${x.date}">${x.n}天（${x.date}）</button>`).join('')}</div>
         <input type="date" class="input" id="m11-deadline" min="${minDeadline}" max="${maxDeadline}" value="" style="max-width:260px;">
-        <div class="form-help">校验公式：<code>MAX(TODAY(), dueDate) &lt; extendDeadline ≤ TODAY() + 30 天</code>。当前 TODAY = ${today()}，原缴费截止日 = ${b.dueDate}，因此须满足 <b>${minDeadline} ≤ 展期截止日 ≤ ${maxDeadline}</b>；快捷天数基于 ${baseDate} 计算。</div>
+        <div class="form-help">展期截止日须晚于今天与原截止日，且不超过 30 天（可选范围：${minDeadline} 至 ${maxDeadline}）。</div>
         <div class="form-error hidden" id="m11-deadline-err"></div>
       </div>
       <div class="form-item">
@@ -339,11 +339,11 @@
         <textarea class="textarea" id="m11-reason" maxlength="200" placeholder="请填写展期原因（5~200 字），例如：供应商已线下打款并提交回单，平台财务复核中，申请宽限至本周五"></textarea>
         <div class="form-error hidden" id="m11-reason-err"></div>
       </div>
-      <div class="info-box amber">${icon('info', 'icon-sm')} <b>展期内将临时解除该账单引发的信用收单与我的钱包提现冻结，到期日次日 00:05 仍未结清将自动重新冻结（允许再次展期并追加审计日志）。</b>展期仅解除佣金逾期导致的两个冻结位，不影响因其他违规原因产生的冻结；展期内若结清核销，按「结清自动解冻」处理并留档。</div>
+      <div class="info-box amber">${icon('info', 'icon-sm')} <b>展期内将临时解除该账单引发的信用收单与我的钱包提现冻结，到期日次日 00:05 仍未结清将自动重新冻结（允许再次展期并追加审计日志）。</b>展期仅解除佣金逾期导致的两项冻结权限，不影响因其他违规原因产生的冻结；展期内若结清核销，按「结清自动解冻」处理并留档。</div>
       <div id="m11-summary-err" class="form-error hidden" style="margin-top:8px;"></div>`;
     App.openModal({
       title: '解除冻结（特批展期）', subtitle: `${b.commissionBillNo} · 仅财务主管 / 超管可操作`, size: 'lg', body,
-      footer: `<span class="footer-left">${icon('lock', 'icon-sm')} 当前角色：财务主管 / 超管 · 操作强留痕</span><button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m11-submit">${icon('clock', 'icon-sm')}确认解除冻结（特批展期）</button>`,
+      footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m11-submit">${icon('clock', 'icon-sm')}确认解除冻结（特批展期）</button>`,
       closeOnDim: false,
       mount(overlay, close) {
         const q = s => overlay.querySelector(s);
@@ -384,7 +384,7 @@
             note = `该供应商仍有 ${eff.length} 张其他有效逾期账单，双冻结保持`;
           }
           close(); App.refresh();
-          App.toast(`已解除冻结并特批展期至 ${deadline}，已追加 MANUAL_EXTEND_UNFREEZE 审计日志；${note}`, eff.length === 0 ? 'success' : 'warning', 4200);
+          App.toast(`已解除冻结并特批展期至 ${deadline}，已追加审计日志；${note}`, eff.length === 0 ? 'success' : 'warning', 4200);
         });
         validate();
       }
@@ -416,7 +416,7 @@
       ${node(0, '订单管理', '', role.isSuper || role.id === 'service')}
       ${node(1, '信用订单售后管理（查看 / 客服介入冻结自动收货）', '', role.isSuper || role.id === 'service')}
       ${node(0, '用户管理', '', role.isSuper || role.id === 'operator')}
-      ${node(1, '供应商列表 / 编辑（平台服务费 store[commission_rate]）', '', role.isSuper || role.id === 'operator')}
+      ${node(1, '供应商列表 / 编辑（平台服务费）', '', role.isSuper || role.id === 'operator')}
     </div>`;
     let notice = '';
     if (role.id === 'finance') notice = `<div class="alert alert-warning mb-12">${icon('warning')}<div><b>角色隔离差异（平台财务）：</b>「月结佣金核销 / 主动核销」<b>已勾选</b>，可正常审核缴费回单、主动登记核销并配置平台对公账户；<b>「解除冻结（特批展期）」未勾选且置灰不可用</b>，菜单隐藏、后端接口同步拒绝越权调用。</div></div>`;
@@ -424,12 +424,12 @@
     else if (role.isSuper) notice = `<div class="alert alert-info mb-12">${icon('shield')}<div><b>超级管理员：</b>拥有全部菜单与操作权限，包含月结佣金核销与解除冻结（特批展期）。</div></div>`;
     else notice = `<div class="alert alert-warning mb-12">${icon('lock')}<div><b>${esc(role.name)}：</b>未授予财务结算核销与特批展期权限；仅可访问其职责范围内的订单、商品、用户或客服菜单。</div></div>`;
     const body = `${notice}
-      <div class="perm-role-desc"><b>${esc(role.name)}</b>　<span class="role-code">${esc(role.code)}</span>　·　用户数 ${role.users}　·　${esc(role.desc)}<br>权限范围：${esc(role.count)}。当前为只读预览，不修改真实权限配置；角色与菜单树、接口鉴权同源（RBAC）。</div>
+      <div class="perm-role-desc"><b>${esc(role.name)}</b>　<span class="role-code">${esc(role.code)}</span>　·　用户数 ${role.users}　·　${esc(role.desc)}<br>权限范围：${esc(role.count)}。当前仅展示权限配置，不修改实际权限；角色与菜单、操作权限保持一致。</div>
       ${tree}
-      <div class="perm-legend"><span>${icon('info', 'icon-sm')} 勾选项 = 当前角色已授权菜单 / 操作；灰色不可点击项表示原型只读预览</span><span><span class="perm-key-tag allow">已授权</span> <span class="perm-key-tag deny">未授权</span> <span class="perm-key-tag only">仅财务主管 / 超管</span></span></div>`;
+      <div class="perm-legend"><span>${icon('info', 'icon-sm')} 勾选项 = 当前角色已授权菜单 / 操作；灰色不可点击项为不可操作项</span><span><span class="perm-key-tag allow">已授权</span> <span class="perm-key-tag deny">未授权</span> <span class="perm-key-tag only">仅财务主管 / 超管</span></span></div>`;
     App.openModal({
       title: `权限设置预览 · ${esc(role.name)}`, subtitle: '系统设置 → 角色管理 → 权限设置', size: 'lg', body,
-      footer: `<span class="footer-left">只读预览 · 正式环境由超级管理员在角色管理中保存</span><button class="btn btn-primary" data-close-btn>关闭</button>`,
+      footer: `<button class="btn btn-primary" data-close-btn>关闭</button>`,
       mount(ov, close) { ov.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close); }
     });
   };

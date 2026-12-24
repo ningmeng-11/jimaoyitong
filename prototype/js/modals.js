@@ -9,7 +9,7 @@
     const amount = o.amountText || money(o.amount || 0);
     return `<div class="receipt-paper">
       <div class="rp-title">${esc(o.title || '网上银行电子回单')}</div>
-      <div class="rp-bank">${esc(o.bank || '银行电子回单（演示占位）')}</div>
+      <div class="rp-bank">${esc(o.bank || '银行电子回单')}</div>
       <div class="rp-amount num">${esc(amount)}</div>
       <div class="rp-row"><span>付款人</span><span>${esc(o.payer || '—')}</span></div>
       <div class="rp-row"><span>收款人</span><span>${esc(o.payee || '—')}</span></div>
@@ -82,7 +82,7 @@
       title: '信用下单二次确认', subtitle: `${sd.sup.name} · 单店独立结算`,
       body: `<div class="m01-total"><span class="lbl">订单应付总额</span><span class="val">${money(sd.total)}</span></div>
         <div class="m01-credit-box">本次占用店铺信用额度 <b>${money(ci.amount)}</b>　→　下单后剩余可用额度 <b>${money(ci.remaining)}</b><br>账期规则：<b>确认收货后 ${ci.term} 天线下对公打款</b>（到期日 = 确认收货自然日 + ${ci.term} 天）</div>
-        <div class="m01-rules">· 点击确认后将发起<span class="bold">单一数据库事务</span>：原子占用信用额度 + 扣减 SKU「可售数量」轻库存 + 固化折后分销价与账期快照；任一步失败整笔回滚；<br>· 信用订单跳过「待付款」直接进入「待发货」，未发货前您可秒取消并全额释放额度、回补轻库存；<br>· 信用订单下单后不可改价、不可修改运费，亦不复用旧 T/T 付款凭证字段；<br>· 发货后 15 天自动确认收货（或您手动确认收货）起算账期，到期前请线下对公打款并由供应商财务核销。</div>
+        <div class="m01-rules">· 点击确认后将为您占用信用额度、扣减商品可售数量，并锁定折后分销价与账期快照；<br>· 信用订单跳过「待付款」直接进入「待发货」，未发货前您可取消订单并全额释放额度、恢复商品可售数量；<br>· 信用订单下单后不可改价、不可修改运费，亦不复用旧 T/T 付款凭证字段；<br>· 发货后 15 天自动确认收货（或您手动确认收货）起算账期，到期前请线下对公打款并由供应商财务核销。</div>
         <details class="m01-account"><summary><span>${icon('bank', 'icon-sm')} 供应商对公收款账户预览（下单快照）</span><span class="text-sm" style="color:#409EFF;">点击展开 / 收起</span></summary><div class="m01-account-body">${bankAccountHtml(bank)}</div></details>`,
       footer: `<button class="btn" data-close-btn>再想想</button><button class="btn btn-primary" id="m01-confirm">${icon('credit', 'icon-sm')}确认使用信用额度下单</button>`,
       closeOnDim: false,
@@ -96,7 +96,7 @@
             close();
             App.ui.p08.buyer = 'zhangsan'; App.ui.p08.tab = 'all';
             App.navigate('p08');
-            App.toast(`下单成功，已跳过待付款直接进入待发货（订单号 ${order.orderNo}）；本次占用额度 ${money(order.totalAmount)}，已扣减 SKU 可售库存并固化快照`, 'success', 4200);
+            App.toast(`下单成功，已跳过待付款直接进入待发货（订单号 ${order.orderNo}）；本次占用额度 ${money(order.totalAmount)}，已扣减商品可售数量并锁定价格快照`, 'success', 4200);
           } else if (document.body.contains(btn)) { btn.disabled = false; btn.innerHTML = `${icon('credit', 'icon-sm')}确认使用信用额度下单`; App.refresh(); }
         };
       }
@@ -153,10 +153,10 @@
           <textarea class="textarea" id="m02-reason" maxlength="200" rows="3" placeholder="选填，最多 200 字。例如：已线下收取保证金 ¥20,000，上调授信额度">${esc(local.reason)}</textarea>
         </div>
       </div>
-      <div class="info-box" style="line-height:1.75;">保存时将在同一事务内写入 <code>DISTRIBUTOR_CREDIT_CHANGE_LOG</code> 审计日志（开启 / 关闭 / 调额 / 改账期逐项记录前后值）；日志写入失败则整笔配置回滚。${wasEnabled ? '' : '<br><b>首次开启授信须设置大于 ¥0.00 的授信总额度。</b>'}</div>`;
+      <div class="info-box" style="line-height:1.75;">保存后将记录本次授信变更的审计日志（开启 / 关闭 / 调额 / 改账期均逐项记录变更前后内容）。${wasEnabled ? '' : '<br><b>首次开启授信须设置大于 ¥0.00 的授信总额度。</b>'}</div>`;
     App.openModal({
       title: '授信设置', subtitle: `${esc(acc.displayName)} · ${acc.level}`, size: 'lg', body,
-      footer: `<span class="footer-left">${icon('lock', 'icon-sm')} 仅归属供应商可配置本店授信</span><button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m02-save" ${es.bothOk ? '' : 'disabled'}>保存授信配置</button>`,
+      footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m02-save" ${es.bothOk ? '' : 'disabled'}>保存授信配置</button>`,
       closeOnDim: false,
       mount(overlay, close) {
         const q = s => overlay.querySelector(s);
@@ -188,9 +188,9 @@
           const warnBox = q('#m02-limit-warn'), warnText = q('#m02-limit-warn-text');
           if (enabled && limitFilled && !limitErr) {
             const av = Math.max(0, round2(limitNum - used));
-            availPreview.innerHTML = `保存后预计可用额度：<b class="num" style="color:${av > 0 ? '#409EFF' : '#F56C6C'};">${money(av)}</b>（可用额度 = MAX(0, 授信总额度 − 已用额度 ${money(used)}）)`;
+            availPreview.innerHTML = `保存后预计可用额度：<b class="num" style="color:${av > 0 ? '#409EFF' : '#F56C6C'};">${money(av)}</b>（可用额度 = 授信总额度减去已用额度 ${money(used)}，最低为 ¥0.00）`;
           } else {
-            availPreview.innerHTML = enabled ? '可用额度 = MAX(0, 授信总额度 − 已用额度)' : '关闭信用下单后，阻断该分销商新增信用订单；存量账单与还款入口不受影响。';
+            availPreview.innerHTML = enabled ? '可用额度 = 授信总额度减去已用额度，最低为 ¥0.00' : '关闭信用下单后，阻断该分销商新增信用订单；历史账单与还款入口不受影响。';
           }
           const below = enabled && limitFilled && !limitErr && limitNum < used;
           warnBox.classList.toggle('hidden', !below);
@@ -232,13 +232,13 @@
           const opLabel = App.supplierName(acc.supplierId) + '（主账号）';
           const remark = local.reason.trim();
           if (enabled !== wasEnabled) {
-            logs.push({ logNo: App.genNo('CHG'), changeType: enabled ? 'ENABLE' : 'DISABLE', beforeSnapshot: `creditEnabled: ${wasEnabled}；creditLimit: ${money(wasLimit)}；paymentTermDays: ${wasTerm}`, afterSnapshot: `creditEnabled: ${enabled}；creditLimit: ${money(enabled ? newLimit : wasLimit)}；paymentTermDays: ${termNum}`, remark: remark || (enabled ? '开启分销商信用授信' : '关闭分销商信用下单'), operator: opLabel, createdAt: App.simNow() });
+            logs.push({ logNo: App.genNo('CHG'), changeType: enabled ? 'ENABLE' : 'DISABLE', beforeSnapshot: `授信状态：${wasEnabled ? '开启' : '关闭'}；授信总额度：${money(wasLimit)}；账期：${wasTerm}天`, afterSnapshot: `授信状态：${enabled ? '开启' : '关闭'}；授信总额度：${money(enabled ? newLimit : wasLimit)}；账期：${termNum}天`, remark: remark || (enabled ? '开启分销商信用授信' : '关闭分销商信用下单'), operator: opLabel, createdAt: App.simNow() });
           }
           if (enabled && (wasEnabled ? round2(wasLimit) !== newLimit : newLimit !== 0)) {
-            logs.push({ logNo: App.genNo('CHG'), changeType: 'LIMIT_ADJUST', beforeSnapshot: `creditLimit: ${money(wasLimit)}`, afterSnapshot: `creditLimit: ${money(newLimit)}`, remark: remark || (newLimit < acc.usedCredit ? '紧急降额止损：下调至低于已用额度，阻断新增信用下单' : '调整授信总额度'), operator: opLabel, createdAt: App.simNow() });
+            logs.push({ logNo: App.genNo('CHG'), changeType: 'LIMIT_ADJUST', beforeSnapshot: `授信总额度：${money(wasLimit)}`, afterSnapshot: `授信总额度：${money(newLimit)}`, remark: remark || (newLimit < acc.usedCredit ? '紧急降额止损：下调至低于已用额度，阻断新增信用下单' : '调整授信总额度'), operator: opLabel, createdAt: App.simNow() });
           }
           if (enabled && termNum !== wasTerm) {
-            logs.push({ logNo: App.genNo('CHG'), changeType: 'TERM_ADJUST', beforeSnapshot: `paymentTermDays: ${wasTerm}`, afterSnapshot: `paymentTermDays: ${termNum}`, remark: remark || '调整账期天数，仅对后续新信用订单生效', operator: opLabel, createdAt: App.simNow() });
+            logs.push({ logNo: App.genNo('CHG'), changeType: 'TERM_ADJUST', beforeSnapshot: `账期：${wasTerm}天`, afterSnapshot: `账期：${termNum}天`, remark: remark || '调整账期天数，仅对后续新信用订单生效', operator: opLabel, createdAt: App.simNow() });
           }
           if (!logs.length) { close(); App.toast('未检测到授信配置变更', 'info', 2000); return; }
           acc.creditEnabled = enabled;
@@ -287,7 +287,7 @@
     const ledgers = (DB.LEDGERS[acc.id] || []).slice().reverse();
     const over = App.overAmountOf(acc); const av = App.availableOf(acc);
     const profile = `<div class="d01-profile">
-      <div class="d01-profile-top"><div><div class="d01-profile-name">${esc(acc.displayName)} ${tag(buyerView ? info.label : st.label, buyerView ? info.tagType : st.tagType)} ${tag(acc.realNameTag, 'primary')}</div><div class="text-sm muted mt-4">${esc(sup.name)} · ${esc(acc.level)}${acc.discount < 1 ? `（${acc.discount * 10} 折）` : ''} · ${esc(acc.category || '—')}</div></div><button class="btn btn-sm" data-action="noop" style="pointer-events:none;">${icon(buyerView ? 'eye' : 'lock', 'icon-sm')}${buyerView ? '买家视图 · 仅本人额度流水' : role === 'platform' ? '平台只读视图' : '供应商视图'}</button></div>
+      <div class="d01-profile-top"><div><div class="d01-profile-name">${esc(acc.displayName)} ${tag(buyerView ? info.label : st.label, buyerView ? info.tagType : st.tagType)} ${tag(acc.realNameTag, 'primary')}</div><div class="text-sm muted mt-4">${esc(sup.name)} · ${esc(acc.level)}${acc.discount < 1 ? `（${acc.discount * 10} 折）` : ''} · ${esc(acc.category || '—')}</div></div><button class="btn btn-sm" data-action="noop" style="pointer-events:none;">${icon(buyerView ? 'eye' : 'lock', 'icon-sm')}${buyerView ? '买家视图 · 仅本人额度流水' : role === 'platform' ? '平台视图' : '供应商视图'}</button></div>
       <div class="kv-grid cols-3" style="font-size:12px;">
         <div class="kv-item"><span class="k">经营类目</span><span class="v">${esc(acc.category || '—')}</span></div>
         <div class="kv-item"><span class="k">发展人员</span><span class="v">${esc(acc.developer || '—')}</span></div>
@@ -301,17 +301,17 @@
         <div class="d01-metric"><div class="dm-label">已用额度</div><div class="dm-value orange">${money(acc.usedCredit)}</div></div>
         <div class="d01-metric"><div class="dm-label">可用额度</div><div class="dm-value blue">${money(av)}${over > 0 ? `<div class="over-line">超额 ${money(over)}</div>` : ''}</div></div>
       </div>
-      ${!buyerView && App.isSupplierFrozen(acc.supplierId) ? `<div class="info-box red mt-8" style="font-size:12px;">${icon('info', 'icon-sm')} 所属店铺当前因平台月结佣金逾期被冻结「信用收单」，买家暂不可在该店信用下单；不影响本页只读查看与存量账单还款。</div>` : ''}
+      ${!buyerView && App.isSupplierFrozen(acc.supplierId) ? `<div class="info-box red mt-8" style="font-size:12px;">${icon('info', 'icon-sm')} 所属店铺当前因平台月结佣金逾期被冻结「信用收单」，买家暂不可在该店信用下单；不影响本页查看与账单还款。</div>` : ''}
       ${!buyerView && !buyerView && info.key === 'normal' && App.isSupplierFrozen(acc.supplierId) ? '' : ''}
     </div>`;
-    const ledgerPanel = `<div class="drawer-section"><div class="drawer-section-title">信用变动流水（只插不改 Append-Only）</div><div class="d01-ledger-sum"><span>当前已用额度 <b class="text-strong num">${money(acc.usedCredit)}</b></span><span>·</span><span>${icon('lock', 'icon-sm')}流水一经写入不可修改或删除，共 ${(DB.LEDGERS[acc.id] || []).length} 条</span></div>${ledgerTableHtml(ledgers)}</div>`;
-    const auditPanel = `<div class="drawer-section"><div class="drawer-section-title">授信变更审计日志（只插不改）</div>${auditLogHtml(logs)}</div>`;
+    const ledgerPanel = `<div class="drawer-section"><div class="drawer-section-title">信用变动流水（记录不可修改）</div><div class="d01-ledger-sum"><span>当前已用额度 <b class="text-strong num">${money(acc.usedCredit)}</b></span><span>·</span><span>${icon('lock', 'icon-sm')}流水一经写入不可修改或删除，共 ${(DB.LEDGERS[acc.id] || []).length} 条</span></div>${ledgerTableHtml(ledgers)}</div>`;
+    const auditPanel = `<div class="drawer-section"><div class="drawer-section-title">授信变更审计日志</div>${auditLogHtml(logs)}</div>`;
     let body;
     if (buyerView) {
       body = `${profile}${ledgerPanel}`;
     } else {
       body = `${profile}
-        <div class="sub-tabs" id="d01-tabs"><button class="stab active" data-d01-tab="audit">授信变更审计日志${logs.length ? `（${logs.length}）` : ''}</button><button class="stab" data-d01-tab="ledger">信用变动流水（只插不改）${ledgers.length ? `（${ledgers.length}）` : ''}</button></div>
+        <div class="sub-tabs" id="d01-tabs"><button class="stab active" data-d01-tab="audit">授信变更审计日志${logs.length ? `（${logs.length}）` : ''}</button><button class="stab" data-d01-tab="ledger">信用变动流水${ledgers.length ? `（${ledgers.length}）` : ''}</button></div>
         <div data-d01-panel="audit">${auditPanel}</div><div data-d01-panel="ledger" class="hidden">${ledgerPanel}</div>`;
     }
     App.openDrawer({
@@ -391,10 +391,10 @@
     const release = round2(o.totalAmount - (o.creditReleased || 0));
     App.openModal({
       title: '拒单并取消订单', subtitle: orderNo, size: 'sm',
-      body: `<div class="alert alert-warning mb-12">${icon('warning')}<div>拒单后订单将立即取消：<b>同事务释放已占用信用额度 ${money(release)} 并回补各 SKU「可售数量」轻库存</b>，该操作不可撤销。</div></div>
+      body: `<div class="alert alert-warning mb-12">${icon('warning')}<div>拒单后订单将立即取消：<b>将释放已占用信用额度 ${money(release)} 并恢复商品可售数量</b>，该操作不可撤销。</div></div>
         <div class="info-box mb-12">商品：${esc((o.goods[0] || {}).name || '—')} ×${(o.goods[0] || {}).qty || 1}<br>买家：${esc(App.buyerDisplayName(o.buyerId))} · 订单金额 ${money(o.totalAmount)}（含运费 ${money(o.freightAmount)}）</div>
         <div class="form-item"><label class="form-label"><span class="req">*</span>拒单原因 <span class="char-count"><span id="m04-count">0</span>/200</span></label><textarea class="textarea" id="m04-reason" maxlength="200" placeholder="请填写拒单原因（5~200 字），将透传给买家，例如：该批次商品已被其他客户预订，库存不足，无法按约发货"></textarea><div class="form-error hidden" id="m04-err"></div></div>
-        <div class="form-help">${icon('lock', 'icon-sm')} 拒单取消与买家取消、供应商发货基于条件更新强互斥；若买家已先取消或订单已发货，将提示「订单状态已变更，请刷新后重试」。</div>`,
+        <div class="form-help">${icon('lock', 'icon-sm')} 拒单取消与买家取消、供应商发货不可同时生效；若买家已先取消或订单已发货，将提示「订单状态已变更，请刷新后重试」。</div>`,
       footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-danger" id="m04-submit">确认拒单并取消</button>`,
       closeOnDim: false,
       mount(overlay, close) {
@@ -415,7 +415,7 @@
           App.restockOrder(cur);
           cur.status = 'CANCELLED'; cur.cancelReason = '供应商拒单：' + reason; cur.cancelTime = App.simNow(); cur.creditReleased = round2((cur.creditReleased || 0) + rel);
           close(); App.refresh();
-          App.toast(`已拒单并取消订单：释放信用额度 ${money(actual)} 并回补 SKU 可售库存，拒单原因已记录并透传买家`, 'success', 3600);
+          App.toast(`已拒单并取消订单：释放信用额度 ${money(actual)} 并恢复商品可售数量，拒单原因已记录并透传买家`, 'success', 3600);
         });
       }
     });
@@ -429,7 +429,7 @@
     const o = App.order(r.orderNo); if (!o) { App.toast('关联订单不存在', 'warning'); return; }
     if (r.status !== 'PENDING_AUDIT') { App.toast('该售后申请已处理，请刷新后重试', 'info', 2200); return; }
     if (r.stage === 'POST_CONFIRM' && !o.arBillNo) {
-      App.openModal({ title: '信用售后审核', subtitle: r.refundNo, size: 'sm', body: `<div class="alert alert-danger">${icon('warning')}<div><b>信用账单正在生成中，请稍后刷新重试</b><br>订单已确认收货但 arBillNo 尚未异步回写，暂不可同意收货后售后退款（EX-ORD-11）。</div></div>`, footer: `<button class="btn btn-primary" data-close-btn>知道了</button>`, mount(ov, close) { ov.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close); } });
+      App.openModal({ title: '信用售后审核', subtitle: r.refundNo, size: 'sm', body: `<div class="alert alert-danger">${icon('warning')}<div><b>信用账单正在生成中，请稍后刷新重试</b><br>订单已确认收货，暂不可同意收货后售后退款。</div></div>`, footer: `<button class="btn btn-primary" data-close-btn>知道了</button>`, mount(ov, close) { ov.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close); } });
       return;
     }
     const bill = r.stage === 'POST_CONFIRM' ? App.bill(o.arBillNo) : null;
@@ -442,14 +442,14 @@
     const calcNote = r.stage === 'POST_CONFIRM'
       ? (unpaidBefore <= 0
         ? `对应信用账单 ${bill.billNo} 已结清（未还余额 ¥0.00）：<b>本次不释放任何信用额度</b>，溢收 ${money(refundTotal)} 须由供应商通过线下对公方式退还买家。`
-        : `对应账单 ${bill.billNo} 当前未还余额 ${money(unpaidBefore)}：按 <code>MIN(实退金额, 未还余额)</code> 本次仅释放信用额度 <b>${money(creditRelease)}</b>${overflowDelta > 0 ? `；超出未还余额的 <b class="text-red">${money(overflowDelta)}</b> 计入「溢收待退」，由供应商线下对公退还买家，<b>不释放信用额度</b>` : ''}。`)
-      : `收货前售后退款尚未生成应收账单与佣金：按 <code>MIN(本次退款, 订单剩余信用占额 ${money(remainingCredit)})</code> 本次释放 <b>${money(creditRelease)}</b>。${willFullClose ? '本次退款将达到全额退款，同意后订单直接关闭/取消、终止 15 天自动收货、<b>不生成应收账单、不计提佣金</b>。' : '部分退款后订单保持待收货并恢复自动收货计时；已发货售后退款不自动回补 SKU 轻库存。'}`;
+        : `对应账单 ${bill.billNo} 当前未还余额 ${money(unpaidBefore)}：本次仅按未还余额上限释放信用额度 <b>${money(creditRelease)}</b>${overflowDelta > 0 ? `；超出未还余额的 <b class="text-red">${money(overflowDelta)}</b> 计入「溢收待退」，由供应商线下对公退还买家，<b>不释放信用额度</b>` : ''}。`)
+      : `收货前售后退款尚未生成应收账单与佣金：本次释放金额不超过订单剩余信用占额（${money(remainingCredit)}），实际释放 <b>${money(creditRelease)}</b>。${willFullClose ? '本次退款将达到全额退款，同意后订单直接关闭/取消、终止 15 天自动收货、<b>不生成应收账单、不计提佣金</b>。' : '部分退款后订单保持待收货并恢复自动收货计时；已发货售后退款不自动回补商品库存。'}`;
     const body = `
       <div class="kv-grid cols-3 mb-12" style="font-size:12px;">
         <div class="kv-item"><span class="k">售后单号</span><span class="v bold">${r.refundNo}</span></div>
         <div class="kv-item"><span class="k">关联订单</span><span class="v">${o.orderNo}</span></div>
         <div class="kv-item"><span class="k">分销商</span><span class="v">${esc(App.buyerDisplayName(r.buyerId))}</span></div>
-        <div class="kv-item"><span class="k">归属阶段</span><span class="v">${r.stage === 'PRE_CONFIRM' ? tag('收货前 PRE_CONFIRM', 'primary') : tag('收货后 POST_CONFIRM', 'warning')}</span></div>
+        <div class="kv-item"><span class="k">归属阶段</span><span class="v">${r.stage === 'PRE_CONFIRM' ? tag('收货前', 'primary') : tag('收货后', 'warning')}</span></div>
         <div class="kv-item"><span class="k">售后类型</span><span class="v">${r.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}</span></div>
         <div class="kv-item"><span class="k">申请时间</span><span class="v">${esc(r.applyTime)}</span></div>
       </div>
@@ -478,7 +478,7 @@
             if (dl < minDl && (ord.autoConfirmDelayCount || 0) < 2) { ord.autoConfirmDeadline = minDl + ' ' + App.simNow().slice(11); ord.autoConfirmDelayCount = (ord.autoConfirmDelayCount || 0) + 1; }
           }
           close(); App.refresh();
-          App.toast('已驳回售后申请，驳回原因已透传买家；信用额度、账单余额与轻库存均不变，订单恢复自动收货计时', 'info', 3400);
+          App.toast('已驳回售后申请，驳回原因已透传买家；信用额度、账单余额与商品可售数量均不变，订单恢复自动收货计时', 'info', 3400);
         }
         function doApprove() {
           const cur = App.refund(r.refundNo); if (!cur || cur.status !== 'PENDING_AUDIT') { close(); App.refresh(); App.toast('该售后申请已被处理，请刷新后重试', 'warning'); return; }
@@ -490,7 +490,7 @@
             b.refundDeductAmount = round2(Math.min(b.originBillAmount, (b.refundDeductAmount || 0) + amt));
             App.recalcBill(b);
             b.refundRecords = b.refundRecords || [];
-            b.refundRecords.push({ refundNo: cur.refundNo, refundAmount: amt, refundType: cur.refundType, finishTime: App.simNow(), creditReleaseAmount: releaseAmt, overflowDelta: overflow, note: releaseAmt <= 0 ? '账单无未还余额，退款全部计入溢收待退，不释放信用额度' : overflow > 0 ? '按 MIN(退款额, 冲减前未还余额) 释放信用，超出部分计入溢收待退' : '退款未超过账单未还余额，全额释放对应信用额度' });
+            b.refundRecords.push({ refundNo: cur.refundNo, refundAmount: amt, refundType: cur.refundType, finishTime: App.simNow(), creditReleaseAmount: releaseAmt, overflowDelta: overflow, note: releaseAmt <= 0 ? '账单无未还余额，退款全部计入溢收待退，不释放信用额度' : overflow > 0 ? '按退款金额与账单未还余额的较小值释放信用，超出部分计入溢收待退' : '退款未超过账单未还余额，全额释放对应信用额度' });
             b.creditReleaseAmount = releaseAmt; b.refundCreditReleaseStatus = 'SYNC_SUCCESS';
             let actualRelease = 0;
             if (releaseAmt > 0.004) {
@@ -499,7 +499,7 @@
               actualRelease = round2(before - after); acc.usedCredit = after; acc.updatedAt = App.simNow();
             }
             cur.creditReleaseAmount = actualRelease; cur.overflowDelta = overflow; cur.status = 'APPROVED'; cur.auditTime = App.simNow();
-            cur.auditRemark = `同意${cur.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}；INT-AR-01 冲减账单 ${b.billNo}：creditReleaseAmount = ${money(actualRelease)}${overflow > 0 ? `，溢收 ${money(overflow)} 线下对公退还，不释放信用额度` : ''}；不自动回补库存。`;
+            cur.auditRemark = `同意${cur.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}：已冲减账单 ${b.billNo}，释放信用额度 ${money(actualRelease)}${overflow > 0 ? `，溢收 ${money(overflow)} 线下对公退还，不释放信用额度` : ''}；不自动回补库存。`;
             // 售后退佣（仅行商品退款额，不含退运费）
             let deductTotal = 0;
             cur.lines.forEach(l => {
@@ -532,9 +532,9 @@
             const remainingAfter = round2(ord.totalAmount - ord.creditReleased);
             const fullClose = remainingAfter <= 0.004;
             if (fullClose) { ord.status = 'CANCELLED'; ord.cancelReason = '收货前售后退款全额退款，订单关闭'; ord.cancelTime = App.simNow(); }
-            cur.auditRemark = `同意${cur.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}：收货前售后退款，PRE_CONFIRM_REFUND_RELEASE 释放 ${money(actualRelease)}；${fullClose ? '全额退款，订单关闭并终止自动收货，不生账单不计佣金' : '部分退款，订单保持待收货并恢复自动收货计时'}；已发货不自动回补 SKU 库存。`;
+            cur.auditRemark = `同意${cur.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}：收货前售后退款，释放信用额度 ${money(actualRelease)}；${fullClose ? '全额退款，订单关闭并终止自动收货，不生账单不计佣金' : '部分退款，订单保持待收货并恢复自动收货计时'}；已发货不自动回补商品库存。`;
             close(); App.refresh();
-            App.toast(fullClose ? `已同意全额退款：订单已关闭并释放全部剩余信用额度 ${money(actualRelease)}，终止自动收货，不生账单不计佣金；不自动回补库存` : `已同意退款：释放信用额度 ${money(actualRelease)}（PRE_CONFIRM_REFUND_RELEASE）；订单保持待收货并恢复自动收货计时，不自动回补库存，确认收货时按行净额重算佣金`, 'success', 4200);
+            App.toast(fullClose ? `已同意全额退款：订单已关闭并释放全部剩余信用额度 ${money(actualRelease)}，终止自动收货，不生账单不计佣金；不自动回补库存` : `已同意退款：释放信用额度 ${money(actualRelease)}；订单保持待收货并恢复自动收货计时，不自动回补库存，确认收货时按行净额重算佣金`, 'success', 4200);
           }
         }
         q('#m05-reject-btn').addEventListener('click', doReject);
@@ -615,7 +615,7 @@
     let topHtml = '';
     if (isAudit) {
       topHtml = `<div class="m06-receipt-layout">
-          <div class="receipt-preview">${receiptPaper({ title: '网上银行电子回单', bank: sup.bank.bank + ' · 电子回单（演示占位）', amount: voucher.voucherAmount, payer: App.buyerDisplayName(voucher.buyerId), payee: sup.bank.accountName, payeeAccount: App.formatAcct(sup.bank.accountNo), bankRefNo: voucher.bankRefNo, payDate: voucher.payDate, purpose: '信用货款合并还款' })}<div class="text-sm muted mt-8" style="text-align:center;">回单共 ${voucher.images} 张 · 点击外部区域不关闭弹窗，避免误操作</div></div>
+          <div class="receipt-preview">${receiptPaper({ title: '网上银行电子回单', bank: sup.bank.bank, amount: voucher.voucherAmount, payer: App.buyerDisplayName(voucher.buyerId), payee: sup.bank.accountName, payeeAccount: App.formatAcct(sup.bank.accountNo), bankRefNo: voucher.bankRefNo, payDate: voucher.payDate, purpose: '信用货款合并还款' })}<div class="text-sm muted mt-8" style="text-align:center;">回单共 ${voucher.images} 张</div></div>
           <div class="m06-meta-list">
             <div><span class="ml-k">凭证号</span><b>${voucher.voucherNo}</b></div>
             <div><span class="ml-k">提交时间</span>${esc(voucher.submitTime)}</div>
@@ -630,7 +630,7 @@
           </div>
         </div>`;
     } else {
-      topHtml = `${pendingVouchers.length ? `<div class="alert alert-warning mb-12">${icon('warning')}<div><b>所选账单存在买家已上传的待审核凭证，建议优先审核：</b>${pendingVouchers.map(v => `${v.voucherNo}（${money(v.voucherAmount)}）`).join('、')}。<br>若继续主动登记核销，且核销后对应账单未还余额归零，系统将自动关闭对应待审凭证（状态置为「已由主动核销关闭」CLOSED_BY_MANUAL_VERIFY）并通知买家，避免产生僵尸待审单。</div></div>` : ''}
+      topHtml = `${pendingVouchers.length ? `<div class="alert alert-warning mb-12">${icon('warning')}<div><b>所选账单存在买家已上传的待审核凭证，建议优先审核：</b>${pendingVouchers.map(v => `${v.voucherNo}（${money(v.voucherAmount)}）`).join('、')}。<br>若继续主动登记核销，且核销后对应账单未还余额归零，系统将自动关闭对应待审凭证（状态置为「已由主动核销关闭」）并通知买家，避免产生僵尸待审单。</div></div>` : ''}
         <div class="info-box blue mb-12" style="display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;"><span>${icon('bank', 'icon-sm')} 收款账户：<b>${esc(sup.bank.accountName)}</b> · ${esc(sup.bank.bank)} · <span class="num">${esc(App.formatAcct(sup.bank.accountNo))}</span></span><button type="button" class="copy-text" data-copy="${App.formatAcct(sup.bank.accountNo)}" data-copy-tip="已复制收款账号">${icon('copy', 'icon-sm')}复制账号</button></div>
         <div class="info-box mb-12">${icon('info', 'icon-sm')} 主动登记核销为免传图快捷入口：财务核对银行到账后直接登记实收金额、收款日期与银行流水号，一步完成核销与信用额度释放；支持一次性全额或分次部分核销。</div>`;
     }
@@ -664,16 +664,16 @@
         ${isAudit ? `<span class="cb-item">申报总额 <strong>${money(voucher.voucherAmount)}</strong></span><span class="cb-item">本次实核总额 <strong class="blue" id="m06-total">¥0.00</strong></span><span class="cb-item">差异额 <strong id="m06-diff">¥0.00</strong></span>` : `<span class="cb-item">账单张数 <strong>${rows.length} 张</strong></span><span class="cb-item">本次实核总额 <strong class="blue" id="m06-total">¥0.00</strong></span><span class="cb-item">预计释放信用额度 <strong id="m06-release">¥0.00</strong></span>`}
       </div>
       <div class="form-row mt-12">
-        <div class="form-item"><label class="form-label"><span class="req">*</span>${isAudit ? '收款日期（默认带出买家 payDate）' : '收款日期'}</label><input type="date" class="input" id="m06-receiveDate" min="${latestConfirmDate}" max="${today()}" value="${state.receiveDate}"><div class="form-help">自然日校验：MAX(所选账单确认收货日 ${latestConfirmDate}) ≤ 收款日期 ≤ 今天（${today()}），可按实际到账日微调。</div><div class="form-error hidden" id="m06-date-err"></div></div>
-        ${isAudit ? `<div class="form-item"><label class="form-label">银行流水号（凭证带出）</label><input class="input" value="${esc(voucher.bankRefNo)}" readonly><div class="form-help">对应回单银行流水号；核销后将写入只插不改流水 <code>REC...</code>。</div></div>`
+        <div class="form-item"><label class="form-label"><span class="req">*</span>${isAudit ? '收款日期（默认带出买家打款日期）' : '收款日期'}</label><input type="date" class="input" id="m06-receiveDate" min="${latestConfirmDate}" max="${today()}" value="${state.receiveDate}"><div class="form-help">收款日期不得早于所选账单最晚确认收货日（${latestConfirmDate}），且不得晚于今天（${today()}），可按实际到账日微调。</div><div class="form-error hidden" id="m06-date-err"></div></div>
+        ${isAudit ? `<div class="form-item"><label class="form-label">银行流水号（凭证带出）</label><input class="input" value="${esc(voucher.bankRefNo)}" readonly><div class="form-help">对应回单银行流水号；核销后将生成收款核销流水并留档。</div></div>`
           : `<div class="form-item"><label class="form-label"><span class="req">*</span>银行流水号</label><input class="input" id="m06-bankRef" maxlength="40" placeholder="请填写银行到账流水号（6~40 位字母/数字/短横线）" value="${esc(state.bankRefNo)}"><div class="form-error hidden" id="m06-bankref-err"></div></div>`}
       </div>
       ${isAudit ? `<div class="m06-diff-box hidden" id="m06-diff-box"><div class="form-item" style="margin-bottom:10px;"><label class="form-label"><span class="req">*</span>差异说明（实核总额与申报总额不一致时必填，5~200 字）<span class="char-count"><span id="m06-diff-count">0</span>/200</span></label><textarea class="textarea" id="m06-diffReason" maxlength="200" rows="2" placeholder="请说明差异原因，将透传给买家查看，例如：按账单最新未还余额核销，多收差额 ¥1,000.00 已协商线下对公退还"></textarea><div class="form-error hidden" id="m06-diff-err"></div></div></div>` : ''}
       <div class="form-item" style="margin-bottom:6px;"><label class="form-label">备注（选填，最多 100 字）</label><input class="input" id="m06-remark" maxlength="100" placeholder="选填，例如：核对银行到账流水无误" value="${esc(state.remark)}"></div>
-      ${!isAudit ? `<div class="form-item" style="margin-bottom:6px;"><label class="form-label">上传银行回单（选填）</label><div class="flex-center gap-8 wrap"><input type="file" id="m06-file" accept="image/*,.pdf" style="display:none;"><button type="button" class="btn btn-sm" id="m06-file-demo-btn">${icon('upload', 'icon-sm')}使用示例回单（演示）</button><span class="text-sm muted">主动登记免传图；可选上传银行回单留档（最多 3 张）</span></div><div id="m06-chips"></div></div>` : ''}
+      ${!isAudit ? `<div class="form-item" style="margin-bottom:6px;"><label class="form-label">上传银行回单（选填）</label><div class="flex-center gap-8 wrap"><input type="file" id="m06-file" accept="image/*,.pdf" style="display:none;"><button type="button" class="btn btn-sm" id="m06-file-demo-btn">${icon('upload', 'icon-sm')}使用示例回单</button><span class="text-sm muted">主动登记免传图；可选上传银行回单留档（最多 3 张）</span></div><div id="m06-chips"></div></div>` : ''}
       <div id="m06-summary-err" class="form-error hidden" style="margin-top:8px;"></div>`;
-    const pendingList = isAudit ? '' : `<div class="alert alert-warning">${icon('info')}<div>${pendingVouchers.length ? '所选账单存在买家待审核凭证，核销后若账单归零将自动关闭对应待审凭证。' : '主动登记核销确认后立即生成核销流水并释放信用额度，流水只插不改。'}</div></div>`;
-    const footer = `<span class="footer-left">整张凭证 Σ 核销额须 ≥ ¥0.01 且至少 1 笔 &gt; 0；0.00 元行不生成核销流水</span><button class="btn" data-close-btn>取消</button>${isAudit ? `<button class="btn btn-danger-plain" id="m06-reject">驳回凭证</button>` : ''}<button class="btn btn-primary" id="m06-confirm">${isAudit ? '确认核销' : '确认主动登记核销'}</button>`;
+    const pendingList = isAudit ? '' : `<div class="alert alert-warning">${icon('info')}<div>${pendingVouchers.length ? '所选账单存在买家待审核凭证，核销后若账单归零将自动关闭对应待审凭证。' : '主动登记核销确认后立即生成核销流水并释放信用额度，核销流水生成后不可修改。'}</div></div>`;
+    const footer = `<button class="btn" data-close-btn>取消</button>${isAudit ? `<button class="btn btn-danger-plain" id="m06-reject">驳回凭证</button>` : ''}<button class="btn btn-primary" id="m06-confirm">${isAudit ? '确认核销' : '确认主动登记核销'}</button>`;
     App.openModal({
       title: isAudit ? '审核还款凭证并核销' : '主动登记收款核销', subtitle: `${esc(sup.name)} · ${esc(App.buyerDisplayName(buyerId))}`, size: 'xl', body, footer,
       closeOnDim: false,
@@ -768,8 +768,8 @@
           const diffReason = Math.abs(diff) > 0.004 ? (diffReasonEl.value || '').trim() : '';
           const res = processARVerify({ voucher: isAudit ? voucher : null, rows: actualRows, receiveDate, diffReason, remark: state.remark || '', opts: { manual: !isAudit, bankRefNo: bankRefEl ? bankRefEl.value.trim() : '' } });
           close(); App.refresh();
-          let msg = `核销成功：本次实核 ${money(res.verifiedTotal)}（生成 ${res.count} 条核销流水 REC），释放信用额度 ${money(res.actualTotal)}`;
-          if (res.autoClosed.length) msg += `；已自动关闭待审凭证 ${res.autoClosed.join('、')}（CLOSED_BY_MANUAL_VERIFY）`;
+          let msg = `核销成功：本次实核 ${money(res.verifiedTotal)}（生成 ${res.count} 条核销流水），释放信用额度 ${money(res.actualTotal)}`;
+          if (res.autoClosed.length) msg += `；已自动关闭待审凭证 ${res.autoClosed.join('、')}`;
           App.toast(msg, 'success', 4200);
           if (res.unfrozen.length) setTimeout(() => App.toast(`${res.unfrozen.map(x => App.buyerDisplayName(x.bid)).join('、')} 的逾期账单已全部结清，逾期冻结已自动解除（不影响手动冻结）`, 'success', 3800), 400);
         });
@@ -798,7 +798,7 @@
       <div class="d03-metric"><div class="dm-label">溢收待退（线下退还）</div><div class="dm-value ${b.overflowAmount > 0 ? 'red' : ''}">${money(b.overflowAmount)}</div></div>
     </div>`;
     const overflowHtml = b.overflowAmount > 0 ? `<div class="alert alert-warning mb-12">${icon('warning')}<div><b>该账单因售后退款产生溢收 ${money(b.overflowAmount)}，请通过线下对公方式退还买家。</b>溢收部分不释放任何信用额度，也不得用于抵减其他账单；请及时与买家协商线下退款。</div></div>` : '';
-    const syncText = failedRec ? `<span class="text-orange">SYNC_FAILED（核销已入账，信用释放待重推${role === 'seller' ? '' : '，需归属供应商操作重推'}）</span>` : (b.refundCreditReleaseStatus === 'SYNC_FAILED' ? '<span class="text-orange">SYNC_FAILED（退款已冲减账单，信用释放待补偿）</span>' : '已同步（SYNC_SUCCESS）');
+    const syncText = failedRec ? `${tag('待重推', 'warning')} <span class="text-orange">核销已入账，信用释放待重推${role === 'seller' ? '' : '，需归属供应商操作重推'}</span>` : (b.refundCreditReleaseStatus === 'SYNC_FAILED' ? `${tag('待同步', 'warning')} <span class="text-orange">退款已冲减账单，信用释放待补偿</span>` : tag('已同步', 'success'));
     const overview = `${metrics}${overflowHtml}
       <div class="drawer-section"><div class="drawer-section-title">账单基础信息</div>
         <div class="kv-grid" style="font-size:12.5px;">
@@ -830,24 +830,24 @@
         <td class="num"><b>${money(r.amount)}</b></td>
         <td class="nowrap">${r.receiveDate}</td>
         <td style="word-break:break-all;line-height:1.35;">${esc(r.bankRefNo)}</td>
-        <td style="white-space:normal;line-height:1.5;">${r.syncStatus === 'SYNC_SUCCESS' ? `<span class="sync-ok">${icon('check', 'icon-sm')}已同步</span>` : `<span class="tag tag-warning">SYNC_FAILED</span>${role === 'seller' ? `<div class="mt-4"><button class="sync-fail-btn" data-d02-resync="${r.verifyNo}">${icon('refresh', 'icon-sm')}重新推送释放额度</button></div>` : '<div class="row-warn-text">信用释放待供应商重推</div>'}`}${r.remark ? `<div class="sub-line" style="white-space:normal;line-height:1.45;margin-top:4px;">${esc(r.remark)}</div>` : ''}</td>
+        <td style="white-space:normal;line-height:1.5;">${r.syncStatus === 'SYNC_SUCCESS' ? tag('已同步', 'success') : `${tag('待重推', 'warning')}${role === 'seller' ? `<div class="mt-4"><button class="sync-fail-btn" data-d02-resync="${r.verifyNo}">${icon('refresh', 'icon-sm')}重新推送释放额度</button></div>` : '<div class="row-warn-text">信用释放待供应商重推</div>'}`}${r.remark ? `<div class="sub-line" style="white-space:normal;line-height:1.45;margin-top:4px;">${esc(r.remark)}</div>` : ''}</td>
       </tr>`).join('') : '';
-    const historyPanel = `<div class="drawer-section"><div class="drawer-section-title">收款核销流水（只插不改 Append-Only）</div>${(b.records || []).length ? `<div class="table-wrap"><table class="el-table compact d03-detail-table">
+    const historyPanel = `<div class="drawer-section"><div class="drawer-section-title">收款核销流水（记录不可修改）</div>${(b.records || []).length ? `<div class="table-wrap"><table class="el-table compact d03-detail-table">
         <colgroup><col style="width:122px"><col style="width:90px"><col style="width:76px"><col style="width:80px"><col style="width:112px"><col></colgroup>
         <thead><tr><th>核销流水号 / 来源 / 核销人</th><th>关联凭证号</th><th class="num">本次核销金额</th><th>收款日期</th><th>银行流水号</th><th>信用释放同步 / 备注</th></tr></thead><tbody>${recRows}</tbody></table></div>` : emptyState('暂无核销流水')}
-        <div class="info-box mt-8">${icon('lock', 'icon-sm')} 核销流水一经提交禁止修改或删除；若 <code>INT-CRD-03</code> 超时，本地核销不回滚，仅标记 <code>SYNC_FAILED</code> 并由供应商财务按 <code>verifyNo</code> 幂等重推或进入异步补偿。</div></div>
-      <div class="drawer-section"><div class="drawer-section-title">买家提交的还款凭证历史（VCH...）</div>${vouchers.length ? vouchers.map(v => { const meta = voucherStatusMeta(v.auditStatus); const alloc = v.allocations.find(a => a.billNo === b.billNo) || { applyAmount: 0, verifiedAmount: null }; return `<div class="info-box mb-8" style="font-size:12.5px;line-height:1.8;">
+        <div class="info-box mt-8">${icon('lock', 'icon-sm')} 核销流水一经提交禁止修改或删除；若信用释放同步超时，本地核销不回滚，仅标记「待重推」并由供应商财务按核销流水号重推或进入自动补偿。</div></div>
+      <div class="drawer-section"><div class="drawer-section-title">买家提交的还款凭证历史</div>${vouchers.length ? vouchers.map(v => { const meta = voucherStatusMeta(v.auditStatus); const alloc = v.allocations.find(a => a.billNo === b.billNo) || { applyAmount: 0, verifiedAmount: null }; return `<div class="info-box mb-8" style="font-size:12.5px;line-height:1.8;">
           <div class="flex-between gap-8 wrap"><b>${v.voucherNo} ${tag(meta.label, meta.type)}</b><span class="muted">打款日期 ${v.payDate} · 提交 ${esc(v.submitTime)}</span></div>
           本账单申报额：<b>${money(alloc.applyAmount)}</b>　实核额：<b>${alloc.verifiedAmount == null ? '—' : money(alloc.verifiedAmount)}</b>${v.receiveDate ? `　收款日期：${v.receiveDate}` : ''}<br>
           凭证申报总额：${money(v.voucherAmount)}（合并 ${v.allocations.length} 张）· 实核总额：${v.verifiedTotalAmount == null ? '—' : money(v.verifiedTotalAmount)} · 银行流水号：${esc(v.bankRefNo)}<br>
           ${v.auditStatus === 'REJECTED' ? `<span class="text-red">驳回原因：${esc(v.rejectReason || '—')}</span>` : v.diffReason ? `<span class="text-orange">财务差异说明：${esc(v.diffReason)}</span>` : v.auditStatus === 'CLOSED_BY_MANUAL_VERIFY' ? '<span class="muted">已由供应商主动核销关闭，账单无需重复核销。</span>' : v.auditStatus === 'PENDING_AUDIT' ? '<span class="muted">待供应商财务审核；审核前仍按未结清处理。</span>' : '<span class="muted">审核通过，无差异。</span>'}
           <div class="mt-8"><button type="button" class="link-btn" data-d02-vtoggle="${v.voucherNo}">${icon('eye', 'icon-sm')}查看回单 / 收起</button></div>
-          <div class="mt-8 hidden" data-d02-vreceipt="${v.voucherNo}">${receiptPaper({ title: '网上银行电子回单', bank: sup.bank.bank + ' · 演示占位', amount: v.voucherAmount, payer: App.buyerDisplayName(v.buyerId), payee: sup.bank.accountName, payeeAccount: App.formatAcct(sup.bank.accountNo), bankRefNo: v.bankRefNo, payDate: v.payDate, purpose: '信用货款合并还款' })}</div>
+          <div class="mt-8 hidden" data-d02-vreceipt="${v.voucherNo}">${receiptPaper({ title: '网上银行电子回单', bank: sup.bank.bank, amount: v.voucherAmount, payer: App.buyerDisplayName(v.buyerId), payee: sup.bank.accountName, payeeAccount: App.formatAcct(sup.bank.accountNo), bankRefNo: v.bankRefNo, payDate: v.payDate, purpose: '信用货款合并还款' })}</div>
         </div>`; }).join('') : `<div class="empty-inline">暂无买家还款凭证记录</div>`}</div>`;
     const body = `<div class="sub-tabs" data-d02-tabs><button class="stab active" data-d02-tab="overview">账单概览</button><button class="stab" data-d02-tab="history">核销流水与凭证历史</button></div>
       <div data-d02-panel="overview">${overview}</div><div data-d02-panel="history" class="hidden">${historyPanel}</div>`;
     App.openDrawer({
-      title: `账单详情 · ${b.billNo}`, subtitle: `${esc(sup.name)} · ${esc(App.buyerDisplayName(b.buyerId))}${role === 'platform' ? ' · 平台只读视图' : role === 'buyer' ? ' · 买家视图' : ' · 供应商视图'}`,
+      title: `账单详情 · ${b.billNo}`, subtitle: `${esc(sup.name)} · ${esc(App.buyerDisplayName(b.buyerId))}${role === 'platform' ? ' · 平台视图' : role === 'buyer' ? ' · 买家视图' : ' · 供应商视图'}`,
       body,
       mount(overlay, close) {
         bindCopy(overlay);
@@ -866,7 +866,7 @@
           const after = App.addLedger(acc, 'REPAY_VERIFY_RELEASE', rec.verifyNo, bill.billNo, before, -rec.amount, '系统（财务重推释放联动）');
           const actual = round2(before - after); acc.usedCredit = after; acc.updatedAt = App.simNow(); rec.syncStatus = 'SYNC_SUCCESS'; bill.syncStatus = 'SUCCESS';
           close(); App.refresh();
-          App.toast(`已按核销流水 ${rec.verifyNo} 幂等重推成功，释放「${App.buyerDisplayName(bill.buyerId)}」信用额度 ${money(actual)}`, 'success', 3400);
+          App.toast(`已按原核销流水重新推送成功，释放「${App.buyerDisplayName(bill.buyerId)}」信用额度 ${money(actual)}`, 'success', 3400);
         }));
       }
     });
@@ -902,7 +902,7 @@
       </div>
       <div class="m09-total-row">
         <div class="mtr-left"><label style="font-size:13px;color:#606266;font-weight:600;">本次打款总金额</label><div class="input-group"><span class="addon">¥</span><input class="input" id="m07-total" inputmode="decimal" value="${sumUnpaid.toFixed(2)}" style="text-align:right;font-weight:700;"></div></div>
-        <div class="mtr-hint">默认按账期月份从早到晚自动分摊，可手动微调单笔拟缴金额；Σ 分摊金额须等于打款总额。</div>
+        <div class="mtr-hint">默认按账期月份从早到晚自动分摊，可手动微调单笔拟缴金额；各笔分摊金额合计须等于打款总额。</div>
       </div>
       <div class="m09-bills-table"><div class="table-wrap"><table class="el-table compact m07-sel-table">
         <thead><tr><th>账期月份</th><th>账单号</th><th>出账日</th><th class="num">未缴余额</th><th class="num" style="width:150px;">本次拟缴金额</th></tr></thead>
@@ -910,15 +910,15 @@
       </table></div></div>
       <div class="calc-bar" id="m07-calc"></div>
       <div class="m09-form-grid">
-        <div class="form-item" style="margin-bottom:0;"><label class="form-label"><span class="req">*</span>打款日期</label><input type="date" class="input" id="m07-payDate" min="${minDate}" max="${today()}" value="${today()}"><div class="form-help">须满足 MAX(所选账单出账日 ${minDate}) ≤ 打款日期 ≤ 今天（${today()}）。</div><div class="form-error hidden" id="m07-date-err"></div></div>
+        <div class="form-item" style="margin-bottom:0;"><label class="form-label"><span class="req">*</span>打款日期</label><input type="date" class="input" id="m07-payDate" min="${minDate}" max="${today()}" value="${today()}"><div class="form-help">打款日期不得早于所选账单最晚出账日（${minDate}），且不得晚于今天（${today()}）。</div><div class="form-error hidden" id="m07-date-err"></div></div>
         <div class="form-item" style="margin-bottom:0;"><label class="form-label"><span class="req">*</span>银行流水号</label><input class="input" id="m07-bankRef" maxlength="40" placeholder="请填写银行回单流水号（6~40 位字母/数字/短横线）"><div class="form-error hidden" id="m07-bank-err"></div></div>
       </div>
-      <div class="form-item mt-12" style="margin-bottom:4px;"><label class="form-label"><span class="req">*</span>上传回单图（1~5 张，支持 JPG / PNG / PDF，单张 ≤ 10MB）</label><div class="flex-center gap-8 wrap"><input type="file" id="m07-file" accept="image/*,.pdf" multiple style="display:none;"><button type="button" class="btn btn-sm" id="m07-file-demo-btn">${icon('upload', 'icon-sm')}使用示例回单（演示）</button><span class="text-sm muted">演示环境不读取文件内容，仅记录文件名；也可选择本地回单图片</span></div><div id="m07-chips"></div><div class="form-error hidden" id="m07-file-err"></div></div>
+      <div class="form-item mt-12" style="margin-bottom:4px;"><label class="form-label"><span class="req">*</span>上传回单图（1~5 张，支持 JPG / PNG / PDF，单张 ≤ 10MB）</label><div class="flex-center gap-8 wrap"><input type="file" id="m07-file" accept="image/*,.pdf" multiple style="display:none;"><button type="button" class="btn btn-sm" id="m07-file-demo-btn">${icon('upload', 'icon-sm')}使用示例回单</button><span class="text-sm muted">可选择本地回单图片上传。</span></div><div id="m07-chips"></div><div class="form-error hidden" id="m07-file-err"></div></div>
       <div id="m07-summary-err" class="form-error hidden" style="margin-top:6px;"></div>
-      <div class="info-box" style="margin-top:10px;">${icon('info', 'icon-sm')} 合并多月缴费时，提交后生成 <code>CVCH...</code> 待审核凭证，不改变账单已核销金额与未缴余额；平台财务核销通过后按账期逐月核销并自动解冻（如全部结清）。</div>`;
+      <div class="info-box" style="margin-top:10px;">${icon('info', 'icon-sm')} 合并多月缴费时，提交后生成待审核缴费凭证，不改变账单已核销金额与未缴余额；平台财务核销通过后按账期逐月核销并自动解冻（如全部结清）。</div>`;
     App.openModal({
       title: '上传佣金缴费回单', subtitle: `合并上传 ${bills.length} 张账单 · 未缴合计 ${money(sumUnpaid)}`, size: 'lg', body,
-      footer: `<span class="footer-left">待审核回单不视同已缴清，不豁免 16 日 00:05 自动冻结</span><button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m07-submit">${icon('upload', 'icon-sm')}提交缴费回单</button>`,
+      footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m07-submit">${icon('upload', 'icon-sm')}提交缴费回单</button>`,
       closeOnDim: false,
       mount(overlay, close) {
         const q = s => overlay.querySelector(s);
@@ -958,7 +958,7 @@
           if (!/^[A-Za-z0-9-]{6,40}$/.test(br)) be = '请填写正确的银行流水号（6~40 位字母、数字或短横线）';
           setErr(q, 'm07-bank-err', '#m07-bankRef', be); if (be) invalid = true;
           // files
-          let fe = ''; if (state.files.length < 1 || state.files.length > 5) fe = '请上传 1~5 张缴费回单图片（或点击「使用示例回单」演示）';
+          let fe = ''; if (state.files.length < 1 || state.files.length > 5) fe = '请上传 1~5 张缴费回单图片（或点击「使用示例回单」）';
           errBox(q, 'm07-file-err', fe); if (fe) invalid = true;
           submitBtn.disabled = invalid;
         }
@@ -1016,7 +1016,7 @@
     const maxFreight = Math.max(0, round2((o.freightAmount || 0) - freightAlready));
     const state = { refundType: 'REFUND_ONLY', checked: {}, amounts: {}, freight: '', reason: '', files: [] };
     const body = `
-      <div class="flex-center gap-8 wrap mb-12"><span class="mode-badge">${stage === 'PRE_CONFIRM' ? '收货前售后 PRE_CONFIRM' : '收货后售后 POST_CONFIRM · 15 天售后期内'}</span><span class="text-sm muted">订单 ${esc(o.orderNo)} · ${esc(App.supplierName(o.supplierId))}</span>${stage === 'PRE_CONFIRM' ? `<span class="text-sm" style="color:#C7831D;">${o.autoConfirmFrozenByCS ? '客服已介入冻结自动收货，处理中暂停自动收货' : o.autoConfirmDeadline ? `当前自动收货截止 ${esc(o.autoConfirmDeadline)}` : ''}</span>` : `<span class="text-sm" style="color:#C7831D;">售后期截止 ${esc(o.afterSaleDeadline)}</span>`}</div>
+      <div class="flex-center gap-8 wrap mb-12"><span class="mode-badge">${stage === 'PRE_CONFIRM' ? '收货前售后' : '收货后售后 · 15 天售后期内'}</span><span class="text-sm muted">订单 ${esc(o.orderNo)} · ${esc(App.supplierName(o.supplierId))}</span>${stage === 'PRE_CONFIRM' ? `<span class="text-sm" style="color:#C7831D;">${o.autoConfirmFrozenByCS ? '客服已介入冻结自动收货，处理中暂停自动收货' : o.autoConfirmDeadline ? `当前自动收货截止 ${esc(o.autoConfirmDeadline)}` : ''}</span>` : `<span class="text-sm" style="color:#C7831D;">售后期截止 ${esc(o.afterSaleDeadline)}</span>`}</div>
       <div class="info-box mb-12" style="display:flex;gap:16px;flex-wrap:wrap;"><span>商品：${esc((o.goods[0] || {}).name || '—')} ×${(o.goods[0] || {}).qty || 1}</span><span>订单应付总额 <b class="num">${money(o.totalAmount)}</b></span><span>剩余信用占额 <b class="num text-orange">${money(remainingCredit)}</b></span>${bill ? `<span>对应账单 <b>${bill.billNo}</b> · 未还余额 <b class="num text-orange">${money(bill.unpaidAmount)}</b></span>` : ''}</div>
       <div class="form-item"><label class="form-label"><span class="req">*</span>售后类型</label><div class="flex-center gap-20"><label class="radio"><input type="radio" name="m08-type" value="REFUND_ONLY" ${state.refundType === 'REFUND_ONLY' ? 'checked' : ''}>仅退款</label><label class="radio"><input type="radio" name="m08-type" value="RETURN_REFUND">退货退款</label><span class="form-help" style="margin-top:0;">${stage === 'PRE_CONFIRM' ? '部分退款后订单保持待收货；全额退款将关闭订单并终止自动收货' : '仅限确认收货后 15 天售后期内申请；已发货售后退款不自动回补库存'}</span></div></div>
       <div class="form-item"><label class="form-label"><span class="req">*</span>选择退款商品并填写退款金额</label>
@@ -1028,13 +1028,13 @@
         <div class="form-item"><label class="form-label">退运费额（选填）</label><div class="input-group"><span class="addon">¥</span><input class="input" id="m08-freight" inputmode="decimal" placeholder="选填，最多可退 ${num(maxFreight)}" ${maxFreight > 0 ? '' : 'disabled'}><span class="addon" style="border-left:0;border-right:1px solid #DCDFE6;border-radius:0 4px 4px 0;order:3;">可选</span></div><div class="form-help">最多可退 ${money(maxFreight)}（原运费 ${money(o.freightAmount)}，已退运费 ${money(freightAlready)}）；退运费不退回在线现金。</div><div class="form-error hidden" id="m08-freight-err"></div></div>
         <div class="form-item"><label class="form-label"><span class="req">*</span>申请原因 <span class="char-count"><span id="m08-reason-count">0</span>/200</span></label><textarea class="textarea" id="m08-reason" maxlength="200" placeholder="请填写申请原因（5~200 字），例如：收到商品外包装破损，部分礼盒压损，协商退回 2 盒" style="min-height:64px;"></textarea><div class="form-error hidden" id="m08-reason-err"></div></div>
       </div>
-      <div class="form-item" style="margin-bottom:8px;"><label class="form-label">凭证图片（选填，最多 3 张）</label><div class="flex-center gap-8 wrap"><input type="file" id="m08-file" accept="image/*" multiple style="display:none;"><button type="button" class="btn btn-sm" id="m08-file-demo-btn">${icon('upload', 'icon-sm')}添加示例凭证（演示）</button><span class="text-sm muted">支持 JPG / PNG，演示仅记录文件名</span></div><div id="m08-chips"></div></div>
+      <div class="form-item" style="margin-bottom:8px;"><label class="form-label">凭证图片（选填，最多 3 张）</label><div class="flex-center gap-8 wrap"><input type="file" id="m08-file" accept="image/*" multiple style="display:none;"><button type="button" class="btn btn-sm" id="m08-file-demo-btn">${icon('upload', 'icon-sm')}添加示例凭证</button><span class="text-sm muted">支持 JPG / PNG 图片</span></div><div id="m08-chips"></div></div>
       <div class="alert alert-info mb-12" id="m08-preview">${icon('info')}<div></div></div>
-      <div class="info-box blue">${stage === 'PRE_CONFIRM' ? '退款将按 MIN(本次退款合计, 订单剩余信用占额) 释放本店已用信用额度，不退回在线资金；部分退款后订单保持待收货并恢复自动收货计时，全额退款将直接关闭订单并终止自动收货、不生账单。已发货后的售后退款不自动回补 SKU 可售库存。' : '退款将优先冲减对应信用应收账单并释放该店未还信用额度，不退回在线资金；释放额度以账单未还余额为上限，超出未还余额的溢收部分由供应商线下对公退还买家，不释放信用额度；已发货后的售后退款不自动回补 SKU 可售库存。'}</div>
+      <div class="info-box blue">${stage === 'PRE_CONFIRM' ? '退款将按本次退款合计与订单剩余信用占额中的较小值释放本店已用信用额度，不退回在线资金；部分退款后订单保持待收货并恢复自动收货计时，全额退款将直接关闭订单并终止自动收货、不生账单。已发货后的售后退款不自动回补商品库存。' : '退款将优先冲减对应信用应收账单并释放该店未还信用额度，不退回在线资金；释放额度以账单未还余额为上限，超出未还余额的溢收部分由供应商线下对公退还买家，不释放信用额度；已发货后的售后退款不自动回补商品库存。'}</div>
       <div id="m08-summary-err" class="form-error hidden" style="margin-top:8px;"></div>`;
     App.openModal({
       title: '申请信用售后退款', subtitle: `${o.orderNo} · ${stage === 'PRE_CONFIRM' ? '收货前' : '收货后 15 天售后期内'}`, size: 'lg', body,
-      footer: `<span class="footer-left">同一订单同一时刻仅允许 1 张处理中售后单；收货前最多发起 3 次</span><button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m08-submit">提交售后申请</button>`,
+      footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m08-submit">提交售后申请</button>`,
       closeOnDim: false,
       mount(overlay, close) {
         const q = s => overlay.querySelector(s);
@@ -1147,14 +1147,14 @@
       <div class="calc-bar" id="m09-calc"></div>
       <div class="m09-form-grid">
         <div class="form-item" style="margin-bottom:0;"><label class="form-label"><span class="req">*</span>银行流水号</label><input class="input" id="m09-bankRef" maxlength="40" placeholder="请填写网银回单银行流水号（6~40 位字母/数字/短横线）" value="${esc(state.bankRefNo)}"><div class="form-error hidden" id="m09-bank-err"></div></div>
-        <div class="form-item" style="margin-bottom:0;"><label class="form-label"><span class="req">*</span>打款日期（自然日）</label><input type="date" class="input" id="m09-payDate" min="${minDate}" max="${today()}" value="${state.payDate}"><div class="form-help" id="m09-date-help">须满足 MAX(所选账单确认收货日 ${minDate}) ≤ 打款日期 ≤ 今天（${today()}）；当天确认收货、当天线下付款可正常通过。</div><div class="form-error hidden" id="m09-date-err"></div></div>
+        <div class="form-item" style="margin-bottom:0;"><label class="form-label"><span class="req">*</span>打款日期（自然日）</label><input type="date" class="input" id="m09-payDate" min="${minDate}" max="${today()}" value="${state.payDate}"><div class="form-help" id="m09-date-help">打款日期不得早于所选账单最晚确认收货日（${minDate}），且不得晚于今天（${today()}）；当天确认收货、当天线下付款可正常通过。</div><div class="form-error hidden" id="m09-date-err"></div></div>
       </div>
-      <div class="form-item mt-12" style="margin-bottom:4px;"><label class="form-label"><span class="req">*</span>上传回单图（1~5 张，支持 JPG / PNG / PDF，单张 ≤ 10MB）</label><div class="flex-center gap-8 wrap"><input type="file" id="m09-file" accept="image/*,.pdf" multiple style="display:none;"><button type="button" class="btn btn-sm" id="m09-file-demo-btn">${icon('upload', 'icon-sm')}使用示例回单（演示）</button><span class="text-sm muted">演示环境仅记录文件名，可选择本地回单或使用示例回单</span></div><div id="m09-chips"></div><div class="form-error hidden" id="m09-file-err"></div></div>
+      <div class="form-item mt-12" style="margin-bottom:4px;"><label class="form-label"><span class="req">*</span>上传回单图（1~5 张，支持 JPG / PNG / PDF，单张 ≤ 10MB）</label><div class="flex-center gap-8 wrap"><input type="file" id="m09-file" accept="image/*,.pdf" multiple style="display:none;"><button type="button" class="btn btn-sm" id="m09-file-demo-btn">${icon('upload', 'icon-sm')}使用示例回单</button><span class="text-sm muted">可选择本地回单或使用示例回单。</span></div><div id="m09-chips"></div><div class="form-error hidden" id="m09-file-err"></div></div>
       <div id="m09-summary-err" class="form-error hidden" style="margin-top:6px;"></div>
       <div class="alert alert-warning" style="margin-top:10px;">${icon('warning')}<div><b>待审核凭证不豁免逾期冻结：</b>提交后仅生成待审核凭证，不视为已还款、不改变账单已核销金额与信用额度；以供应商财务核销入账为准。到期日次日 00:05 仍处于待审核的，照常触发逾期冻结。</div></div>`;
     App.openModal({
       title: '合并上传线下还款回单', subtitle: `${esc(App.buyerDisplayName(buyerId))} → ${esc(sup.name)} · 共 ${bills.length} 张账单`, size: 'lg', body,
-      footer: `<span class="footer-left">Σ 单笔分配金额须等于申报打款总额；单笔 0.01 ≤ 拟还 ≤ 当前未还余额</span><button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m09-submit">${icon('upload', 'icon-sm')}提交还款回单</button>`,
+      footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m09-submit">${icon('upload', 'icon-sm')}提交还款回单</button>`,
       closeOnDim: false,
       mount(overlay, close) {
         const q = s => overlay.querySelector(s);
@@ -1183,7 +1183,7 @@
           const calc = q('#m09-calc');
           calc.innerHTML = `<span class="cb-item">申报总额 <strong class="blue">${isFinite(total) ? money(total) : '—'}</strong></span><span class="cb-item">分摊合计 <strong>${money(allocSum)}</strong></span><span class="cb-item">差额 <strong class="${Math.abs(allocSum - total) > 0.005 ? 'red' : ''}">${isFinite(total) ? App.moneySigned(round2(total - allocSum)) : '—'}</strong></span><span class="cb-item">所选账单 <strong>${bills.length} 张</strong></span>`;
           if (!sumErr && zeroCount > 0) { sumErr = `当前申报总额 ${isFinite(total) ? money(total) : '—'} 尚不足以覆盖全部已选账单（未还合计 ${money(sumUnpaid)}）：请提高打款总额，或点击行尾「移出本次还款」仅保留本次需要偿还的账单`; invalid = true; }
-          else if (!sumErr && Math.abs(allocSum - total) > 0.005) { sumErr = `Σ 单笔分配金额（${money(allocSum)}）须等于申报打款总额（${money(total)}）`; invalid = true; }
+          else if (!sumErr && Math.abs(allocSum - total) > 0.005) { sumErr = `各笔分摊金额合计（${money(allocSum)}）须等于申报打款总额（${money(total)}）`; invalid = true; }
           if (sumErr) { invalid = true; errBox(q, 'm09-summary-err', sumErr); } else errBox(q, 'm09-summary-err', '');
           let de = ''; const dv = dateEl.value;
           if (!dv || dv < minDate || dv > today()) de = `打款日期不能早于所选账单最晚确权日（${minDate}）且不能晚于当天（${today()}）`;
@@ -1191,7 +1191,7 @@
           let be = ''; const br = bankEl.value.trim();
           if (!/^[A-Za-z0-9-]{6,40}$/.test(br)) be = '请填写正确的银行流水号（6~40 位字母、数字或短横线）';
           setErr(q, 'm09-bank-err', '#m09-bankRef', be); if (be) invalid = true;
-          let fe = ''; if (state.files.length < 1 || state.files.length > 5) fe = '请上传 1~5 张还款回单图片（或点击「使用示例回单」演示）';
+          let fe = ''; if (state.files.length < 1 || state.files.length > 5) fe = '请上传 1~5 张还款回单图片（或点击「使用示例回单」）';
           errBox(q, 'm09-file-err', fe); if (fe) invalid = true;
           submitBtn.disabled = invalid;
         }
@@ -1228,7 +1228,7 @@
           bankSnapshotChanged = bills.some(b => b.snapshotAccountNo !== sup.bank.accountNo);
           const alertEl = q('#m09-bank-alert'); if (alertEl) alertEl.classList.toggle('hidden', !bankSnapshotChanged);
           dateEl.min = minDate;
-          const helpEl = q('#m09-date-help'); if (helpEl) helpEl.textContent = `须满足 MAX(所选账单确认收货日 ${minDate}) ≤ 打款日期 ≤ 今天（${today()}）；当天确认收货、当天线下付款可正常通过。`;
+          const helpEl = q('#m09-date-help'); if (helpEl) helpEl.textContent = `打款日期不得早于所选账单最晚确认收货日（${minDate}），且不得晚于今天（${today()}）；当天确认收货、当天线下付款可正常通过。`;
           const subEl = overlay.querySelector('.modal-subtitle'); if (subEl) subEl.textContent = `${App.buyerDisplayName(buyerId)} → ${sup.name} · 共 ${bills.length} 张账单`;
           if (!isFinite(state.total) || state.total > sumUnpaid + 0.004 || state.total <= 0) { state.total = sumUnpaid; totalEl.value = state.total.toFixed(2); }
           distribute(isFinite(state.total) ? state.total : sumUnpaid);
@@ -1263,7 +1263,7 @@
       body: `<div class="info-box mb-12">商品：${esc((o.goods[0] || {}).name || '—')} ×${(o.goods[0] || {}).qty || 1}<br>收货人：${esc(o.receiver.name)} ${esc(o.receiver.phone)} · ${esc(o.receiver.address)}</div>
         <div class="form-item"><label class="form-label"><span class="req">*</span>物流公司</label><select class="select" id="ship-company">${companies.map(c => `<option value="${c}">${c}</option>`).join('')}</select></div>
         <div class="form-item"><label class="form-label"><span class="req">*</span>物流单号</label><input class="input" id="ship-no" maxlength="32" placeholder="请输入物流单号（6~32 位字母/数字）"><div class="form-error hidden" id="ship-err"></div></div>
-        <div class="alert alert-info">${icon('info')}<div>提交发货时写入 <code>shippedAt</code> 并设置 <code>autoConfirmDeadline = 发货时间 + 15 天</code>，订单转为「待收货」；距到期剩余 3 天向买家发送提醒。与买家取消并发时基于 <code>status = 'WAIT_SHIP'</code> 条件更新强互斥。</div></div>`,
+        <div class="alert alert-info">${icon('info')}<div>提交发货后订单转为「待收货」，并从发货时间起算 15 天自动确认收货；距到期剩余 3 天向买家发送提醒。若买家已先取消订单，发货将提示订单状态已变更。</div></div>`,
       footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="ship-submit">${icon('truck', 'icon-sm')}提交发货</button>`,
       closeOnDim: false,
       mount(overlay, close) {
@@ -1277,7 +1277,7 @@
           cur.shippedAt = App.simNow(); cur.autoConfirmDeadline = addDays(today(), 15) + ' ' + App.simNow().slice(11);
           cur.logistics = { company: q('#ship-company').value, trackingNo: no }; cur.status = 'WAIT_RECEIVE';
           close(); App.refresh();
-          App.toast(`发货成功，订单进入待收货；autoConfirmDeadline = ${cur.autoConfirmDeadline}（发货后 15 天自动确认收货）`, 'success', 3600);
+          App.toast(`发货成功，订单进入待收货；预计 ${cur.autoConfirmDeadline} 自动确认收货（发货后 15 天）`, 'success', 3600);
         });
       }
     });
@@ -1333,18 +1333,18 @@
     let rp = '', meta = '';
     if (kind === 'ar') {
       const sup = DB.SUPPLIERS[voucher.supplierId];
-      rp = receiptPaper({ title: '网上银行电子回单', bank: sup.bank.bank + ' · 演示占位', amount: voucher.voucherAmount, payer: App.buyerDisplayName(voucher.buyerId), payee: sup.bank.accountName, payeeAccount: App.formatAcct(sup.bank.accountNo), bankRefNo: voucher.bankRefNo, payDate: voucher.payDate, purpose: '信用货款合并还款' });
+      rp = receiptPaper({ title: '网上银行电子回单', bank: sup.bank.bank, amount: voucher.voucherAmount, payer: App.buyerDisplayName(voucher.buyerId), payee: sup.bank.accountName, payeeAccount: App.formatAcct(sup.bank.accountNo), bankRefNo: voucher.bankRefNo, payDate: voucher.payDate, purpose: '信用货款合并还款' });
       meta = `凭证号 <b>${voucher.voucherNo}</b> · 共 ${voucher.images} 张回单 · 合并账单 ${voucher.allocations.map(a => a.billNo).join('、')}`;
     } else if (kind === 'com') {
       const sup = DB.SUPPLIERS[voucher.supplierId], pb = DB.PLATFORM_BANK;
-      rp = receiptPaper({ title: '网上银行电子回单', bank: pb.bank + ' · 演示占位', amount: voucher.voucherAmount, payer: sup.name, payee: pb.accountName, payeeAccount: App.formatAcct(pb.accountNo), bankRefNo: voucher.bankRefNo, payDate: voucher.payDate, purpose: '平台月结佣金缴费' });
+      rp = receiptPaper({ title: '网上银行电子回单', bank: pb.bank, amount: voucher.voucherAmount, payer: sup.name, payee: pb.accountName, payeeAccount: App.formatAcct(pb.accountNo), bankRefNo: voucher.bankRefNo, payDate: voucher.payDate, purpose: '平台月结佣金缴费' });
       meta = `凭证号 <b>${voucher.voucherNo}</b> · 共 ${voucher.images} 张回单 · 合并账单 ${voucher.allocations.map(a => a.commissionBillNo).join('、')}`;
     } else {
       const o = order, sup = DB.SUPPLIERS[o.supplierId], tt = o.oldTt || {};
-      rp = receiptPaper({ title: '境外汇款申请书 / T/T 付款凭证', bank: '旧外贸 T/T 流程 · 演示占位', amountText: '$' + num(tt.paidAmount || o.totalAmount), payer: App.buyerDisplayName(o.buyerId), payee: sup.name, payeeAccount: '—（外贸 T/T 预付）', bankRefNo: tt.voucherNo || '—', payDate: dateOnly(o.orderTime), purpose: 'T/T 预付货款（旧外贸流程，信用订单不复用）' });
+      rp = receiptPaper({ title: '境外汇款申请书 / T/T 付款凭证', bank: '境外银行汇款凭证', amountText: '$' + num(tt.paidAmount || o.totalAmount), payer: App.buyerDisplayName(o.buyerId), payee: sup.name, payeeAccount: '—（外贸 T/T 预付）', bankRefNo: tt.voucherNo || '—', payDate: dateOnly(o.orderTime), purpose: 'T/T 预付货款' });
       meta = `付款凭证号 <b>${tt.voucherNo || '—'}</b> · 提交时间 ${esc(tt.submitTime || '—')} · 审核状态 ${tt.voucherStatus === 'PENDING_AUDIT' ? '待审核' : '已通过'}`;
     }
-    App.openModal({ title: title || '回单预览', size: 'sm', body: `<div class="receipt-preview">${rp}</div><div class="form-help" style="text-align:center;margin-top:10px;">${meta}<br>回单为浏览器离线可用的占位样式，仅用于原型评审演示。</div>`, footer: `<button class="btn btn-primary" data-close-btn>关闭</button>`, mount(ov, close) { ov.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close); } });
+    App.openModal({ title: title || '回单预览', size: 'sm', body: `<div class="receipt-preview">${rp}</div><div class="form-help" style="text-align:center;margin-top:10px;">${meta}<br>回单内容仅供参考，请以银行实际回单为准。</div>`, footer: `<button class="btn btn-primary" data-close-btn>关闭</button>`, mount(ov, close) { ov.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close); } });
   };
 
   App.modals.platformBank = function () {
@@ -1387,7 +1387,7 @@
           if (App.isSupplierFrozen('yutai')) { close(); App.refresh(); App.toast('店铺佣金逾期冻结中，提现申请已被拦截', 'warning', 2600); return; }
           const val = Number(amtEl.value); if (!isFinite(val) || val < 0.01) { setErr(q, 'wd-err', '#wd-amount', '提现金额须 ≥ ¥0.01'); return; }
           if (val > w.withdrawable + 0.004) { setErr(q, 'wd-err', '#wd-amount', `提现金额不能超过可提现余额 ${money(w.withdrawable)}`); return; }
-          close(); App.toast(`已提交提现申请 ${money(val)} 至连连支付；原型演示不实际扣减可提现余额`, 'success', 3200);
+          close(); App.toast(`已提交提现申请 ${money(val)} 至连连支付`, 'success', 3200);
         });
       }
     });
@@ -1399,7 +1399,7 @@
     const body = `<div class="afs-detail-grid mb-12">
         <div><div class="ad-k">售后单号</div><div class="ad-v bold">${r.refundNo}</div></div><div><div class="ad-k">关联订单号</div><div class="ad-v">${r.orderNo}（${o.status ? (PAY_LABEL_MINI[o.status] || o.status) : '历史订单'}）</div></div>
         <div><div class="ad-k">分销商</div><div class="ad-v">${esc(App.buyerDisplayName(r.buyerId))}</div></div><div><div class="ad-k">供应商</div><div class="ad-v">${esc(App.supplierName(r.supplierId))}</div></div>
-        <div><div class="ad-k">归属阶段 / 售后类型</div><div class="ad-v">${r.stage === 'PRE_CONFIRM' ? '收货前 PRE_CONFIRM' : '收货后 POST_CONFIRM'} · ${r.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}</div></div><div><div class="ad-k">状态</div><div class="ad-v">${refundStatusLabel(r.status)}</div></div>
+        <div><div class="ad-k">归属阶段 / 售后类型</div><div class="ad-v">${r.stage === 'PRE_CONFIRM' ? '收货前' : '收货后'} · ${r.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}</div></div><div><div class="ad-k">状态</div><div class="ad-v">${refundStatusLabel(r.status)}</div></div>
         <div><div class="ad-k">申请时间</div><div class="ad-v">${esc(r.applyTime)}</div></div><div><div class="ad-k">审核时间</div><div class="ad-v">${esc(r.auditTime || '—')}</div></div>
         <div><div class="ad-k">退款金额</div><div class="ad-v">商品 ${money(r.goodsRefundAmount)} + 退运费 ${money(r.freightRefundAmount || 0)} = <b class="text-orange">${money(r.refundTotalAmount)}</b></div></div>
         <div><div class="ad-k">信用释放 / 溢收待退</div><div class="ad-v">释放信用 <b class="text-green">${money(r.creditReleaseAmount || 0)}</b> · 溢收待退 <b class="${(r.overflowDelta || 0) > 0 ? 'text-red' : ''}">${money(r.overflowDelta || 0)}</b>${b ? `（账单 ${b.billNo}，未还 ${money(b.unpaidAmount)}）` : ''}</div></div>
