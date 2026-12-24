@@ -570,10 +570,10 @@
     if (opts.manual) {
       touchedBills.filter(b => b.unpaidAmount <= 0.004).forEach(b => {
         DB.VOUCHERS.filter(v => v.auditStatus === 'PENDING_AUDIT' && v.allocations.some(a => a.billNo === b.billNo)).forEach(v => {
-          if (!autoClosed.includes(v.voucherNo)) {
-            autoClosed.push(v.voucherNo); v.auditStatus = 'CLOSED_BY_MANUAL_VERIFY'; v.verifiedTotalAmount = 0; v.receiveDate = null; v.auditTime = App.simNow(); v.diffReason = ''; v.rejectReason = '';
-            v.allocations.forEach(a => { a.verifiedAmount = 0; });
-          }
+          const allSettled = v.allocations.every(a => { const ab = App.bill(a.billNo); return !ab || ab.unpaidAmount <= 0.004; });
+          if (!allSettled || autoClosed.includes(v.voucherNo)) return;
+          autoClosed.push(v.voucherNo); v.auditStatus = 'CLOSED_BY_MANUAL_VERIFY'; v.verifiedTotalAmount = 0; v.receiveDate = null; v.auditTime = App.simNow(); v.diffReason = ''; v.rejectReason = '';
+          v.allocations.forEach(a => { a.verifiedAmount = 0; });
         });
       });
     }
