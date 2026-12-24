@@ -104,7 +104,7 @@
           <tbody>${trs || `<tr><td colspan="9">${emptyState('没有符合条件的分销商，试试调整筛选条件')}</td></tr>`}</tbody>
         </table>
       </div>
-      <div class="list-footer"><span>共 ${rows.length} 家分销商 · 授信按「供应商 × 买家」独立隔离，平台管理端仅可只读查看</span><span>数据更新时间：${App.simNow()}</span></div>
+      <div class="list-footer"><span>共 ${rows.length} 家分销商</span></div>
     </div>`;
     return App.wbShell('p03', content);
   };
@@ -123,7 +123,7 @@
   App.actions['p03-reset'] = () => { App.ui.p03 = { q: '', status: 'all', overdue: 'all' }; App.refresh(); };
   App.actions['p03-edit'] = (d) => { App.modals.m02({ accountId: d.acc }); };
   App.actions['p03-detail'] = (d) => { App.modals.d01({ accountId: d.acc, role: 'seller' }); };
-  App.actions['p03-add'] = () => App.toast('添加分销商为存量「申请成为分销商 → 供应商审核」流程；审核通过成为合作中分销商后，即可在本页为其开启信用授信', 'info', 3200);
+  App.actions['p03-add'] = () => App.toast('添加分销商请通过「申请成为分销商 → 供应商审核」流程；审核通过成为合作中分销商后，即可在本页为其开启信用授信', 'info', 3200);
   App.actions['p03-config-bank'] = () => {
     const es = App.entryState();
     if (es.mode === 'no_entry') { App.openModal({ title: '前置认证提示', size: 'sm', body: `<div class="alert alert-warning">${icon('warning')}<div>您尚未完成连连收款账户进件认证，请先前往「店铺管理 → 交易资质」完成认证，再配置信用交易对公收款账户。</div></div>`, footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="go-qual">前往交易资质认证</button>`, mount(o, close) { o.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close); o.querySelector('#go-qual').onclick = () => { close(); App.navigate('p04'); }; } }); return; }
@@ -139,7 +139,7 @@
     const before = acc.manualFrozen;
     acc.manualFrozen = willFreeze; acc.updatedAt = App.simNow();
     DB.CHANGE_LOGS[acc.id] = DB.CHANGE_LOGS[acc.id] || [];
-    DB.CHANGE_LOGS[acc.id].unshift({ logNo: App.genNo('CHG'), changeType: willFreeze ? 'MANUAL_FREEZE' : 'MANUAL_UNFREEZE', beforeSnapshot: `manualFrozen: ${before}`, afterSnapshot: `manualFrozen: ${willFreeze}`, remark: willFreeze ? '供应商主动手动冻结，阻断该分销商新增信用下单' : '供应商解除手动冻结', operator: '河北誉泰食品有限公司（主账号）', createdAt: App.simNow() });
+    DB.CHANGE_LOGS[acc.id].unshift({ logNo: App.genNo('CHG'), changeType: willFreeze ? 'MANUAL_FREEZE' : 'MANUAL_UNFREEZE', beforeSnapshot: `手动冻结状态：${before ? '已冻结' : '未冻结'}`, afterSnapshot: `手动冻结状态：${willFreeze ? '已冻结' : '未冻结'}`, remark: willFreeze ? '供应商主动手动冻结，阻断该分销商新增信用下单' : '供应商解除手动冻结', operator: '河北誉泰食品有限公司（主账号）', createdAt: App.simNow() });
     const overdueCount = DB.BILLS.filter(b => b.supplierId === acc.supplierId && b.buyerId === acc.buyerId && b.isOverdue && b.unpaidAmount > 0).length;
     App.refresh();
     if (!willFreeze && overdueCount > 0) App.toast(`手动冻结已解除，但该分销商仍有 ${overdueCount} 笔逾期账单，待结清后方可恢复信用下单`, 'warning', 3600);
@@ -157,7 +157,7 @@
       onOk() {
         acc.relationStatus = 'UNBOUND'; acc.creditEnabled = false; acc.manualFrozen = false; acc.updatedAt = App.simNow();
         DB.CHANGE_LOGS[acc.id] = DB.CHANGE_LOGS[acc.id] || [];
-        DB.CHANGE_LOGS[acc.id].unshift({ logNo: App.genNo('CHG'), changeType: 'DISABLE', beforeSnapshot: `relationStatus: ACTIVE；creditEnabled: true；usedCredit: ${money(acc.usedCredit)}`, afterSnapshot: `relationStatus: UNBOUND；creditEnabled: false；usedCredit: ${money(acc.usedCredit)}`, remark: '供应商解除分销商关系；终止新信用下单，保留存量账单查看、对公账户查看与还款入口', operator: '河北誉泰食品有限公司（主账号）', createdAt: App.simNow() });
+        DB.CHANGE_LOGS[acc.id].unshift({ logNo: App.genNo('CHG'), changeType: 'DISABLE', beforeSnapshot: `合作状态：合作中；授信状态：开启；已用额度：${money(acc.usedCredit)}`, afterSnapshot: `合作状态：已解绑；授信状态：关闭；已用额度：${money(acc.usedCredit)}`, remark: '供应商解除分销商关系；终止新信用下单，保留历史账单查看、对公账户查看与还款入口', operator: '河北誉泰食品有限公司（主账号）', createdAt: App.simNow() });
         App.refresh(); App.toast('已解除分销商关系并关闭信用下单；历史账单与还款入口仍保留', 'success', 3000);
       }
     });
@@ -166,7 +166,7 @@
     const acc = App.account(d.acc); if (!acc) return;
     acc.relationStatus = 'ACTIVE'; acc.creditEnabled = false; acc.manualFrozen = false; acc.updatedAt = App.simNow();
     DB.CHANGE_LOGS[acc.id] = DB.CHANGE_LOGS[acc.id] || [];
-    DB.CHANGE_LOGS[acc.id].unshift({ logNo: App.genNo('CHG'), changeType: 'DISABLE', beforeSnapshot: `relationStatus: UNBOUND；creditEnabled: false`, afterSnapshot: `relationStatus: ACTIVE；creditEnabled: false（重新合作不自动恢复授信）`, remark: '重新建立分销合作关系，复用原授信账户与历史流水；授信开关须由供应商手动重新开启', operator: '河北誉泰食品有限公司（主账号）', createdAt: App.simNow() });
+    DB.CHANGE_LOGS[acc.id].unshift({ logNo: App.genNo('CHG'), changeType: 'DISABLE', beforeSnapshot: `合作状态：已解绑；授信状态：关闭`, afterSnapshot: `合作状态：合作中；授信状态：关闭（重新合作不自动恢复授信）`, remark: '重新建立分销合作关系，复用原授信账户与历史流水；授信开关须由供应商手动重新开启', operator: '河北誉泰食品有限公司（主账号）', createdAt: App.simNow() });
     App.refresh(); App.toast('已恢复合作；授信开关保持关闭，需重新配置开启', 'success', 3000);
   };
 
@@ -190,7 +190,7 @@
     const content = `<div class="wb-card">
       <div class="page-tabs"><button class="ptab active">交易资质</button></div>
       <div class="qual-grid">
-        <div class="qual-card" data-action="p04-entry-card" title="点击查看存量连连收款账户进件信息">
+        <div class="qual-card" data-action="p04-entry-card" title="点击查看连连收款账户进件信息">
           <div class="q-icon">${shieldSvg()}</div>
           <div class="q-body">
             <div class="q-title-row"><div class="q-title">收款账户信息</div>${leftStatus}</div>
@@ -205,12 +205,11 @@
           </div>
         </div>
       </div>
-      <div class="alert ${es.bothOk ? 'alert-success' : 'alert-warning'} qual-tip">${icon(es.bothOk ? 'check' : 'warning')}<div><b>开启信用授信的双重硬前置：</b>① 已通过国内连连商户入驻审核（认证状态=已认证 且 开户状态=正常）；② 已配置信用交易对公收款账户（仅限企业主体，收款户名锁死取自「店铺信息 → 工商信息 → 主体名称」）。</div></div>
       <div class="info-box mt-12" style="display:flex;gap:22px;flex-wrap:wrap;align-items:center;">
         <span><b>店铺主体：</b>${esc(sup.name)}（企业）</span>
         <span><b>当前进件：</b>${es.entryOk ? '已认证且开户正常' : '未认证'}</span>
         <span><b>对公账户：</b>${es.entryOk && App.state.demo.bankConfigured ? `${esc(bank.bank)} · 尾号 ${App.tail4(bank.accountNo)}` : '未配置'}</span>
-        <span class="muted">信用对公账户与左侧连连收款账户相互独立，不会影响现有收款与提现通道。</span>
+        <span class="muted">开启信用授信须先完成收款账户认证并配置信用交易对公收款账户；信用对公账户与左侧收款账户相互独立，不影响现有收款与提现通道。</span>
       </div>
     </div>`;
     return App.wbShell('p04', content);
@@ -218,8 +217,8 @@
   App.actions['p04-entry-card'] = () => {
     const ok = App.entryState().entryOk;
     App.openModal({
-      title: '收款账户信息（连连支付进件 · 存量）', size: 'sm',
-      body: `<div class="info-box blue" style="line-height:1.9;">当前国内连连商户入驻审核状态：<b>${ok ? '已认证且开户正常' : '未认证'}</b>。<br>进件认证、开户许可证与连连开户为平台存量流程，本原型仅保留入口与状态联动；可在顶部评审演示控制条切换「连连进件」查看授信前置拦截效果。</div>`,
+      title: '收款账户信息（连连支付进件）', size: 'sm',
+      body: `<div class="info-box blue" style="line-height:1.9;">当前国内连连商户入驻审核状态：<b>${ok ? '已认证且开户正常' : '未认证'}</b>。<br>进件认证、开户许可证与连连开户由连连支付渠道办理，认证通过并开户正常后即可开启分销商信用授信。</div>`,
       footer: `<button class="btn btn-primary" data-close-btn>知道了</button>`,
       mount(o, close) { o.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close); }
     });
@@ -355,7 +354,6 @@
       </div>
       <div class="toolbar">
         <div class="status-tabs">${tabHtml}</div>
-        <div class="toolbar-right"><span class="read-tag">${icon('lock', 'icon-sm')}信用单已隐藏改价 / 输入运费 / 运费异议</span></div>
       </div>
       <div class="table-wrap">
         <table class="el-table order-table">
@@ -364,7 +362,7 @@
           <tbody>${rows.map(sellerOrderRow).join('') || `<tr><td colspan="13">${emptyState('暂无符合条件的订单')}</td></tr>`}</tbody>
         </table>
       </div>
-      <div class="list-footer"><span>共 ${rows.length} 条订单 · 信用订单与旧 T/T 外贸订单在同一列表对照展示，字段严格隔离</span><span>其中信用订单 ${rows.filter(o => o.payType === 'CREDIT').length} 条 / 旧 T/T 订单 ${rows.filter(o => o.payType === 'TT').length} 条</span></div>
+      <div class="list-footer"><span>共 ${rows.length} 条订单</span></div>
     </div>`;
     return App.wbShell('p05', content);
   };
@@ -388,7 +386,7 @@
   App.actions['p05-view-logistics'] = (d) => App.modals.logistics({ orderNo: d.order });
   App.actions['p05-view-bill'] = (d) => {
     const o = App.order(d.order); if (!o) return;
-    if (!o.arBillNo) { App.toast('账单生成中，请稍后刷新（可进入订单详情点击「刷新」模拟回写）', 'warning', 2800); return; }
+    if (!o.arBillNo) { App.toast('账单生成中，请稍后刷新', 'warning', 2800); return; }
     App.modals.d02({ billNo: o.arBillNo, role: 'seller' });
   };
   App.actions['p05-aftersale'] = (d) => {
@@ -396,7 +394,7 @@
     if (!r) { App.toast('该订单暂无待审核的售后申请', 'info', 2200); return; }
     App.modals.m05({ refundNo: r.refundNo });
   };
-  App.actions['p05-tt-action'] = (d) => App.toast(`「${d.text}」为旧 T/T 外贸订单存量操作；信用订单（payType = CREDIT）已严格隐藏并拦截，绝不复用旧 T/T 流程`, 'info', 3000);
+  App.actions['p05-tt-action'] = (d) => App.toast(`「${d.text}」仅适用于旧 T/T 外贸订单，信用订单不支持该操作`, 'info', 3000);
 
   /* ============================================================
      P06 · 分销中心 -> 信用应收与核销
@@ -456,7 +454,7 @@
         const tip = !canSelect ? '该账单已无未还余额，无需核销' : cross ? '仅支持勾选同一分销商的账单合并核销；请先取消已选分销商' : '';
         const failed = latestFailedRecord(b);
         let syncHtml = `<span class="sync-ok">${icon('check', 'icon-sm')}已同步</span>`;
-        if (failed) syncHtml = `<button class="sync-fail-btn" data-action="p06-resync" data-bill="${b.billNo}" title="本地核销已入账，同步释放额度超时；点击按 ${failed.verifyNo} 幂等重推">${icon('refresh', 'icon-sm')}重新推送释放额度</button>`;
+        if (failed) syncHtml = `<button class="sync-fail-btn" data-action="p06-resync" data-bill="${b.billNo}" title="本地核销已入账，同步释放额度超时；点击重新推送释放额度">${icon('refresh', 'icon-sm')}重新推送释放额度</button>`;
         const statusCell = `<div>${App.billStatusTag(b)}</div>${b.syncStatus === 'SYNC_FAILED' ? `<div class="row-refund-note">信用释放待重推</div>` : ''}`;
         return `<tr class="${checked ? 'is-selected' : ''} ${b.overflowAmount > 0 ? 'row-highlight' : ''}">
           <td class="center"><span class="ck-wrap"><input type="checkbox" class="table-check" data-change="p06-select-bill" data-bill="${b.billNo}" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} title="${esc(tip)}" aria-label="选择账单"></span></td>
@@ -488,7 +486,7 @@
             <button class="btn btn-primary btn-sm" data-action="p06-manual-verify" ${canManual ? '' : 'disabled'} title="${canManual ? '对所选账单主动登记收款并核销' : '请先勾选同一分销商的未结清账单'}">主动登记收款核销${selected.length ? `（${selected.length}）` : ''}</button>
             <span class="ar-selection-hint">${selected.length ? `已选 ${selected.length} 张 · 未还合计 <b class="num" style="color:#303133;">${money(selTotal)}</b>${selectedBuyer ? ` · ${esc(App.buyerDisplayName(selectedBuyer))}` : ''}` : '勾选同一分销商 1~N 张未结清账单后激活；跨分销商勾选自动置灰'}</span>
           </div>
-          <span class="ar-selection-hint">${icon('info', 'icon-sm')}支持全额或分次核销；核销流水只插不改</span>
+          <span class="ar-selection-hint">${icon('info', 'icon-sm')}支持全额或分次核销</span>
         </div>
         <div class="table-wrap">
           <table class="el-table ar-table">
@@ -497,7 +495,7 @@
             <tbody>${trs || `<tr><td colspan="14">${emptyState('暂无符合条件的应收账单')}</td></tr>`}</tbody>
           </table>
         </div>
-        <div class="list-footer"><span>共 ${rows.length} 张应收账单 · 勾选同一分销商的账单可由财务主动登记收款核销（无需买家传图）</span><span>逾期判定以资金核销入账为准，待审核凭证不豁免逾期冻结</span></div>`;
+        <div class="list-footer"><span>共 ${rows.length} 张应收账单</span></div>`;
     } else {
       const vouchers = sellerVouchers().filter(v => f.voucherStatus === 'all' || v.auditStatus === f.voucherStatus).slice().sort((a, b) => (a.auditStatus === 'PENDING_AUDIT' ? -1 : 1) - (b.auditStatus === 'PENDING_AUDIT' ? -1 : 1));
       const vtrs = vouchers.map(v => {
@@ -528,7 +526,7 @@
             <tbody>${vtrs || `<tr><td colspan="9">${emptyState('暂无符合条件的还款凭证')}</td></tr>`}</tbody>
           </table>
         </div>
-        <div class="list-footer"><span>共 ${vouchers.length} 张凭证 · 支持合并多单改额、单行调整 0.00、差异必填说明并透传买家</span><span>收款日期默认带出买家 payDate，可微调但须满足确权日 ≤ 收款日 ≤ 今天</span></div>`;
+        <div class="list-footer"><span>共 ${vouchers.length} 张凭证</span></div>`;
     }
     const content = `<div class="wb-card">${App.distTabs('p06')}${metrics}${tabs}${bodyHtml}</div>`;
     return App.wbShell('p06', content);
@@ -570,7 +568,7 @@
     DB.LEDGERS[acc.id].push({ ledgerNo: App.genNo('CRD', 6), bizType: 'REPAY_VERIFY_RELEASE', sourceDocNo: rec.verifyNo, relatedBillNo: b.billNo, beforeUsed: before, changeAmount: -actual, afterUsed: acc.usedCredit, operator: '系统（财务重推释放联动）', createdAt: App.simNow() });
     rec.syncStatus = 'SYNC_SUCCESS'; b.syncStatus = 'SUCCESS'; acc.updatedAt = App.simNow();
     App.refresh();
-    App.toast(`已按核销流水 ${rec.verifyNo} 幂等重推成功，释放「${App.buyerDisplayName(b.buyerId)}」信用额度 ${money(actual)}`, 'success', 3200);
+    App.toast(`已按核销流水重新推送成功，释放「${App.buyerDisplayName(b.buyerId)}」信用额度 ${money(actual)}`, 'success', 3200);
   };
   App.actions['p06-audit-voucher'] = (d) => App.modals.m06({ mode: 'audit', voucherNo: d.voucher });
   App.actions['p06-reject-voucher'] = (d) => App.modals.rejectVoucher({ type: 'ar', voucherNo: d.voucher });
@@ -594,7 +592,7 @@
     App.ui.p07.selectedBills = selected;
     const selectedTotal = round2(selected.reduce((s, no) => s + App.commissionBill(no).unpaidAmount, 0));
     let banners = '';
-    if (frozen) banners += `<div class="alert alert-danger alert-strong mb-12">${icon('warning')}<div class="grow"><b>您有 ${effOverdue.length} 笔月结佣金账单已逾期（未缴 ${money(overdueUnpaid)}），店铺信用收单与「我的钱包」提现权限已冻结，请尽快完成线下对公打款并上传回单</b><div style="margin-top:2px;font-size:12px;opacity:.85;">系统每月 16 日 00:05 首次扫描并每日 00:05 补扫，逾期自动双冻结为系统常驻机制；结清核销后自动解冻。</div></div><div class="alert-actions"><button class="btn btn-danger btn-sm" data-action="p07-goto-wallet">查看我的钱包冻结态 &gt;</button></div></div>`;
+    if (frozen) banners += `<div class="alert alert-danger alert-strong mb-12">${icon('warning')}<div class="grow"><b>您有 ${effOverdue.length} 笔月结佣金账单已逾期（未缴 ${money(overdueUnpaid)}），店铺信用收单与「我的钱包」提现权限已冻结，请尽快完成线下对公打款并上传回单</b></div><div class="alert-actions"><button class="btn btn-danger btn-sm" data-action="p07-goto-wallet">查看我的钱包冻结态 &gt;</button></div></div>`;
     if (!frozen && activeExt.length) banners += `<div class="ext-banner">${icon('info', 'icon-sm')}<div>账单 <b>${activeExt[0].commissionBillNo}</b> 已获特批展期至 <b>${activeExt[0].extendDeadline}</b>，展期内已临时解除信用收单与「我的钱包」提现冻结；展期截止日次日 00:05 仍未结清将自动重新冻结（允许再次展期并追加审计日志）。</div></div>`;
     if (pendingVouchers.length) banners += `<div class="ext-banner">${icon('upload', 'icon-sm')}<div>您有 <b>${pendingVouchers.length}</b> 张佣金缴费回单正在等待平台财务审核，<b>审核核销前仍按未缴清处理，不豁免逾期冻结</b>。${pendingVouchers.map(v => v.voucherNo).join('、')}</div></div>`;
     const trs = bills.map(b => {
@@ -619,11 +617,11 @@
     }).join('');
     const content = `<div class="wb-card">
       <div class="flex-between mb-12 gap-12 wrap">
-        <div><h2 style="font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;">${icon('doc')}平台佣金账单<span class="text-sm muted" style="font-weight:400;">按月出账 · 线下对公打款 · 平台财务核销</span></h2><div class="text-13 muted mt-4">供应商：${esc(DB.SUPPLIERS.yutai.name)} · 平台服务费（store[commission_rate]）${DB.SUPPLIERS.yutai.commissionRate}% · 按折后行商品实付额（不含运费）计提</div></div>
+        <div><h2 style="font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;">${icon('doc')}平台佣金账单<span class="text-sm muted" style="font-weight:400;">按月出账 · 线下对公打款 · 平台财务核销</span></h2><div class="text-13 muted mt-4">供应商：${esc(DB.SUPPLIERS.yutai.name)} · 平台服务费 ${DB.SUPPLIERS.yutai.commissionRate}% · 按折后行商品实付额（不含运费）计提</div></div>
         <div class="flex-center gap-8"><button class="btn btn-sm" data-action="p07-bank">${icon('bank', 'icon-sm')}查看平台官方对公收款账户</button><button class="btn btn-primary btn-sm" data-action="p07-merge-pay" ${selected.length ? '' : 'disabled'} title="${selected.length ? '合并上传所选账单的缴费回单' : '请先勾选至少 1 张未结清账单'}">${icon('upload', 'icon-sm')}合并上传缴费回单${selected.length ? `（${selected.length}）` : ''}</button></div>
       </div>
       ${banners}
-      <div class="comm-rule-strip">${icon('info', 'icon-sm')}运费不参与计佣、退运费不冲佣；退佣按行商品退款额 × 固化费率冲减；待审核回单不视同已缴清，请预留平台财务审核时间，避免 15 日临近截止打款导致次日冻结。</div>
+      <div class="comm-rule-strip">${icon('info', 'icon-sm')}运费不参与计佣，退运费不冲佣。</div>
       <div class="comm-toolbar">
         <div class="ct-summary"><span class="ct-sum-label">待缴佣金合计<span class="ct-sum-value">${money(totalUnpaid)}</span></span><span class="ct-sub">待缴账单 ${totalUnpaidBills} 笔${selected.length ? ` · 已选 ${selected.length} 笔（未缴合计 ${money(selectedTotal)}）` : ''}</span></div>
         <div class="ct-sub">${frozen ? `<span class="text-red">店铺当前处于佣金逾期冻结态</span>` : `<span class="text-green">当前未处于佣金逾期冻结态</span>`}</div>
@@ -635,7 +633,7 @@
           <tbody>${trs || `<tr><td colspan="12">${emptyState('暂无月结佣金账单')}</td></tr>`}</tbody>
         </table>
       </div>
-      <div class="list-footer"><span>共 ${bills.length} 张月结佣金账单 · 支持勾选多月欠费账单合并上传 1 张回单，系统按账期月份从早到晚自动分摊</span><span>每月 1 日 02:00 出账 · 每月 15 日为缴费截止日 · 16 日 00:05 起逾期双冻结</span></div>
+      <div class="list-footer"><span>共 ${bills.length} 张月结佣金账单 · 每月 15 日为缴费截止日</span></div>
     </div>`;
     return App.wbShell('p07', content);
   };
@@ -663,9 +661,8 @@
      存量占位页（工作台）
      ============================================================ */
   App.views.placeholder = function (params) {
-    const title = params.title || '存量页面';
-    const group = params.group ? `${params.group} · ` : '';
-    const content = `<div class="wb-card placeholder-card"><div class="ph-icon">${icon('doc', 'icon-xl')}</div><h3>${esc(title)}</h3><p>${esc(group)}该菜单为冀贸易通现有存量页面，不在本期信用交易改造范围内。<br>原型保留完整菜单骨架与页面占位，以便评审时确认新功能的真实挂载位置。</p><div class="mt-16"><button class="btn btn-default" data-action="nav" data-view="p03">返回「我的分销商」</button></div></div>`;
+    const title = params.title || '功能页面';
+    const content = `<div class="wb-card placeholder-card"><div class="ph-icon">${icon('doc', 'icon-xl')}</div><h3>${esc(title)}</h3><p>该功能暂未纳入演示范围。</p><div class="mt-16"><button class="btn btn-default" data-action="nav" data-view="p03">返回「我的分销商」</button></div></div>`;
     return App.wbShell(params.menuKey || 'home', content);
   };
 })();
