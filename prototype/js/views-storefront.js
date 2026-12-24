@@ -55,7 +55,7 @@
           <td class="num"><span class="amount-red num">${money(lineTotal)}</span></td>
           <td class="center"><button class="link-btn" data-action="cart-remove" data-store="${st.supplierId}" data-item="${item.id}">删除</button></td>
         </tr>`).join('');
-      const body = st.items.length ? `<table class="cart-table"><thead><tr><th class="center" style="width:44px;"><input class="table-check" type="checkbox" data-change="cart-toggle-store" data-store="${st.supplierId}" ${allChecked ? 'checked' : ''} aria-label="全选本店商品"></th><th>商品信息</th><th class="num" style="width:130px;">单价</th><th class="center" style="width:130px;">数量</th><th class="num" style="width:130px;">小计</th><th class="center" style="width:80px;">操作</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="cart-empty-mini">该店铺进货车已清空，可前往商品列表继续选购（原型演示：点击顶部重置可恢复初始进货车）</div>`;
+      const body = st.items.length ? `<table class="cart-table"><thead><tr><th class="center" style="width:44px;"><input class="table-check" type="checkbox" data-change="cart-toggle-store" data-store="${st.supplierId}" ${allChecked ? 'checked' : ''} aria-label="全选本店商品"></th><th>商品信息</th><th class="num" style="width:130px;">单价</th><th class="center" style="width:130px;">数量</th><th class="num" style="width:130px;">小计</th><th class="center" style="width:80px;">操作</th></tr></thead><tbody>${rows}</tbody></table>` : `<div class="cart-empty-mini">该店铺进货车已清空，可前往商品列表继续选购</div>`;
       return `<section class="cart-shop" data-cart-store="${st.supplierId}">
         <div class="cart-shop-head">
           <input class="table-check" type="checkbox" data-change="cart-toggle-store" data-store="${st.supplierId}" ${allChecked ? 'checked' : ''} ${st.items.length ? '' : 'disabled'} aria-label="全选本店商品">
@@ -75,9 +75,8 @@
     }).join('');
     const content = `
       <div class="sf-page-title"><h1>${icon('order', 'icon-lg')}我的进货车</h1><span class="sub">按店铺分组独立结算 · 每家店铺单独提交</span></div>
-      <div class="sf-tip-line">${icon('info', 'icon-sm')}进货车按供应商拆分为独立店铺卡片，每家店铺需单独点击「下单支付」进入单店结算页；一期不支持跨店合并勾选提交。已授信店铺会在店名旁展示可用信用额度。</div>
       ${groupsHtml}
-      <div class="cart-rule-note">${icon('shield', 'icon-sm')}信用额度支付仅支持国内人民币（CNY）现货采购商品；外贸多币种及订单贸易商品不展示信用支付，继续沿用现有支付方式。</div>`;
+`;
     return App.sfShell(1, content);
   };
 
@@ -118,7 +117,7 @@
       onOk() { st.items = st.items.filter(i => !i.checked); App.refresh(); }
     });
   };
-  App.actions['cart-shop-link'] = (d) => App.toast(`已进入「${App.supplierName(d.store)}」店铺（存量店铺页，本原型聚焦进货车与单店结算）`, 'info', 2200);
+  App.actions['cart-shop-link'] = (d) => App.toast(`已进入「${App.supplierName(d.store)}」店铺`, 'info', 2200);
   App.actions['cart-checkout'] = (d) => {
     const st = cartStoreOf(d.store); if (!st) return;
     if (!cartCalc(st).checkedCount) { App.toast('请先勾选本店商品', 'warning'); return; }
@@ -140,7 +139,7 @@
     if (useDemo && mode === 'fx') {
       isFx = true; currency = 'USD';
       items = [{ skuId: '', name: '冀泰甄选·年货坚果礼盒（出口装）', spec: 'FOB 天津港 / 订单贸易商品（非现货采购）', originPrice: 0, unitPrice: 1390, qty: 1, payAmount: 1390, thumb: 'thumb-export', thumbChar: '出', type: '订单贸易商品', fake: true }];
-      freight = 100; hint = '外贸美元单 / 订单贸易商品：不渲染「信用额度支付」选项，仅保留存量支付方式';
+      freight = 100; hint = '外贸美元单 / 订单贸易商品：不渲染「信用额度支付」选项，仅保留其他支付方式';
     } else if (useDemo && mode === 'insufficient') {
       const sku = DB.SKUS['SKU-YT-001'];
       items = [{ skuId: sku.skuId, name: sku.name, spec: sku.spec, originPrice: sku.originPrice, unitPrice: sku.unitPrice, qty: 5, payAmount: round2(sku.unitPrice * 5), thumb: sku.thumb, thumbChar: sku.thumbChar, type: '现货采购' }];
@@ -201,7 +200,7 @@
     }
     const paid = d.isFx ? '$' : '¥';
     const payTitle = d.isFx ? '线下支付（T/T 对公转账）' : '线下支付';
-    const payDesc = d.isFx ? '凭付款凭证审核，存量外贸流程' : '银行转账 / 对公汇款（存量）';
+    const payDesc = d.isFx ? '凭付款凭证审核' : '银行转账 / 对公汇款';
     const creditOpt = d.creditInfo.visible ? (() => {
       const ci = d.creditInfo; const usable = ci.usable;
       return `<div class="pay-option credit-wide ${usable ? '' : 'disabled'} ${d.pay === 'credit' && usable ? 'selected' : ''}" ${usable ? 'data-action="settle-pay" data-pay="credit" role="radio" aria-checked="' + (d.pay === 'credit') + '"' : `title="${esc(ci.reason || '')}"`}>
@@ -213,7 +212,7 @@
     const reasonBox = (() => {
       if (!d.creditInfo.visible) {
         if (d.isFx) return `<div class="pay-credit-unavailable">${icon('info', 'icon-sm')}当前为外贸美元单 / 订单贸易商品，仅支持国内人民币（CNY）现货采购商品使用信用额度支付，本单不展示该支付方式。</div>`;
-        return `<div class="pay-credit-unavailable">${icon('info', 'icon-sm')}本店铺暂未向当前买家开通信用额度支付，继续使用存量支付方式下单。</div>`;
+        return `<div class="pay-credit-unavailable">${icon('info', 'icon-sm')}本店铺暂未向当前买家开通信用额度支付，继续使用其他支付方式下单。</div>`;
       }
       if (d.creditInfo.usable) return '';
       const ci = d.creditInfo;
@@ -251,7 +250,7 @@
       <div style="overflow-x:auto;"><table class="settle-goods-table"><thead><tr><th>商品</th><th class="num">折后分销单价</th><th class="center">数量</th><th class="num">小计</th><th>留言备注</th></tr></thead><tbody>${rows}</tbody></table></div>
     </div>`;
     const paymentHtml = `<div class="sf-card" id="payment-card">
-      <div class="sf-card-head">${icon('credit', 'icon-sm')}支付方式${d.hint ? `<span class="demo-state-hint" title="来自顶部评审演示控制条">演示态 · ${esc(d.hint)}</span>` : ''}</div>
+      <div class="sf-card-head">${icon('credit', 'icon-sm')}支付方式</div>
       <div class="pay-group" role="radiogroup" aria-label="支付方式">
         ${payOption('alipay', 'alipay', '支', '支付宝支付', '推荐有支付宝账号的用户使用')}
         ${payOption('wechat', 'wechat', '微', '微信支付', '推荐已开通微信支付的用户使用')}
@@ -274,16 +273,16 @@
         <div class="sum-row discount"><span>优惠折扣</span><span class="val">-${paid}${num(d.discount)}</span></div>
         <div class="sum-total"><span class="st-label">实付款</span><span class="st-value">${paid}${num(d.total)}</span></div>
         <button class="btn btn-primary btn-submit" data-action="settle-submit" data-store="${d.storeId}">${submitText}</button>
-        <div class="submit-note">${canCredit ? '提交后将校验授信资格、原子占用额度并扣减 SKU 可售库存' : '提交即表示同意《冀贸易通交易服务协议》'}</div>
+        <div class="submit-note">${canCredit ? '使用信用额度下单后，将直接进入待发货状态' : '提交即表示同意《冀贸易通交易服务协议》'}</div>
       </div>
       ${(!d.isFx && d.creditInfo.visible) ? `<div class="sf-card" style="padding:13px 15px;">
         <div class="sf-card-head" style="margin-bottom:8px;">${icon('bank', 'icon-sm')}供应商对公收款账户<span class="sub">下单快照</span></div>
         <div style="font-size:12px;line-height:1.9;color:#607086;"><div><b style="color:#3D4C5E;">${esc(d.sup.bank.accountName)}</b></div><div>${esc(d.sup.bank.bank)}</div><div class="num">${esc(App.formatAcct(d.sup.bank.accountNo))}</div><div class="muted">财务联系人：${esc(d.sup.bank.contact)} ${esc(d.sup.bank.phone)}</div></div>
       </div>` : ''}
     </aside>`;
-    const hintBanner = d.hint ? `<div class="sf-tip-line" style="background:#FFF9EE;border-color:#F7E4C3;color:#946719;">${icon('info', 'icon-sm')}<span><b>评审演示态：</b>${esc(d.hint)}${d.storeId === 'yutai' && App.state.demo.settleMode !== 'normal' ? '。可在顶部演示控制条切换「结算页信用态」查看 6 种状态。' : ''}</span></div>` : `<div class="sf-tip-line">${icon('shield', 'icon-sm')}当前为单店独立结算（${esc(d.sup.name)}）。${d.creditInfo.visible && d.creditInfo.usable ? '选择信用额度支付后，提交订单将跳过「待付款」直接进入「待发货」。' : d.isFx ? '外贸美元单仅支持存量支付方式。' : '本单信用额度支付当前不可用，请查看支付方式下方说明。'}</div>`;
+    const hintBanner = d.hint ? '' : `<div class="sf-tip-line">${icon('shield', 'icon-sm')}当前为单店独立结算（${esc(d.sup.name)}）。${d.creditInfo.visible && d.creditInfo.usable ? '选择信用额度支付后，提交订单将跳过「待付款」直接进入「待发货」。' : d.isFx ? '外贸美元单仅支持线下支付方式。' : '本单信用额度支付当前不可用，请查看支付方式下方说明。'}</div>`;
     const content = `
-      <div class="sf-page-title"><h1>确认订单<span class="sf-currency-note">${d.currency === 'USD' ? '外贸美元单 · 存量流程' : '单店独立结算'}</span></h1><span class="sub">供应商：${esc(d.sup.name)} · ${d.currency === 'USD' ? '美元($)' : '人民币(¥)'}</span></div>
+      <div class="sf-page-title"><h1>确认订单<span class="sf-currency-note">${d.currency === 'USD' ? '外贸美元单' : '单店独立结算'}</span></h1><span class="sub">供应商：${esc(d.sup.name)} · ${d.currency === 'USD' ? '美元($)' : '人民币(¥)'}</span></div>
       ${hintBanner}
       <div class="settle-layout">
         <div class="settle-left">${addrHtml}${deliveryHtml}${goodsHtml}${paymentHtml}</div>
@@ -307,10 +306,10 @@
     App.state.ui.p02 = Object.assign({}, App.state.ui.p02 || {}, { addressId: d.addr });
     App.refresh();
   };
-  App.actions['settle-edit-address'] = () => App.toast('收货地址修改为存量功能（原型保留默认地址展示）', 'info', 2200);
+  App.actions['settle-edit-address'] = () => App.toast('收货地址修改暂未开放', 'info', 2200);
   App.actions['settle-delivery'] = (d, el) => {
     App.state.ui.p02 = Object.assign({}, App.state.ui.p02 || {}, { delivery: el.value });
-    App.toast(`配送方式已选择：${el.value}（运费按运费模板带出，演示不改价）`, 'info', 2000);
+    App.toast(`配送方式已选择：${el.value}（运费按运费模板带出）`, 'info', 2000);
     App.refresh();
   };
   App.actions['settle-msg-input'] = (d, el) => {
@@ -327,8 +326,8 @@
     const sd = settleData(storeId);
     if (sd.pay !== 'credit' || !sd.creditInfo.usable) {
       App.openModal({
-        title: '存量支付方式提示', size: 'sm',
-        body: `<div class="info-box blue" style="line-height:1.85;">当前选择的是存量支付方式（${sd.isFx ? '外贸美元单 / T/T 对公转账' : '支付宝 / 微信 / 线下支付'}）。本原型重点演示信用额度下单与额度释放闭环，存量收银台不在本期改造范围。</div>`,
+        title: '支付方式提示', size: 'sm',
+        body: `<div class="info-box blue" style="line-height:1.85;">当前选择的是${sd.isFx ? '外贸美元单 / T/T 对公转账' : '支付宝 / 微信 / 线下支付'}，请按所选方式完成付款。</div>`,
         footer: `<button class="btn btn-primary" data-close-btn>知道了</button>`,
         mount(overlay, close) { overlay.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close); }
       });
