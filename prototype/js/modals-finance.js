@@ -377,7 +377,10 @@
           let note;
           if (eff.length === 0) {
             sup.creditReceiveFrozen = false; sup.withdrawFrozen = false;
-            if (cur.supplierId === 'yutai') App.state.demo.commissionFreeze = 'extended';
+            if (cur.supplierId === 'yutai') {
+              App.state.demo.commissionFreeze = 'extended';
+              if (App.state.demo.settleMode === 'store_commission') App.state.demo.settleMode = 'normal';
+            }
             note = '展期内已临时解除信用收单与钱包提现双冻结';
           } else {
             sup.creditReceiveFrozen = true; sup.withdrawFrozen = true;

@@ -371,6 +371,7 @@
       }
       if (supplierId === 'yutai') {
         App.state.demo.commissionFreeze = activeExt.length ? 'extended' : 'normal';
+        if (App.state.demo.settleMode === 'store_commission') App.state.demo.settleMode = 'normal';
       }
     } else {
       sup.creditReceiveFrozen = true; sup.withdrawFrozen = true;
