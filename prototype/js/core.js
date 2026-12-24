@@ -120,7 +120,7 @@
     p03: { q: '', status: 'all', overdue: 'all' },
     p05: { tab: 'all', payType: 'all', voucherStatus: 'all', orderNo: '', trackingNo: '', receiver: '', startDate: '', endDate: '' },
     p06: { tab: 'bills', buyer: 'all', billNo: '', status: 'all', overdue: 'all', selectedBills: [], voucherNo: '', voucherStatus: 'all' },
-    p07: { selectedBills: [] },
+    p07: { tab: 'bills', selectedBills: [], voucherFilter: 'all' },
     p08: { buyer: 'zhangsan', tab: 'all', payType: 'all', orderNo: '' },
     p09: { buyer: 'zhangsan', tab: 'credit', creditGroup: 'available', billSupplier: 'all', billSub: 'unpaid', voucherFilter: 'all', selectedBills: [], highlightBill: '' },
     p10: { tab: 'income', q: '', start: '', end: '', sector: 'all' },

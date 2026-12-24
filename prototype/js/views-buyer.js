@@ -810,7 +810,15 @@
       else if (isCredit && o.status === 'COMPLETED') actionsHtml = `<button class="btn btn-primary btn-sm" data-action="p05-view-bill" data-order="${o.orderNo}">查看信用账单</button><button class="btn btn-sm" data-action="p05-aftersale" data-order="${o.orderNo}">售后审核</button>`;
     } else {
       if (isCredit && o.status === 'WAIT_SHIP') actionsHtml = `<button class="btn btn-danger-plain btn-sm" data-action="p08-cancel" data-order="${o.orderNo}">取消订单</button>`;
-      else if (isCredit && o.status === 'WAIT_RECEIVE') { const pend = buyerPendingRefund(o.orderNo); const expired = false; actionsHtml = `<button class="btn btn-sm" data-action="p08-logistics" data-order="${o.orderNo}">查看物流</button>${pend ? `<button class="btn btn-sm" disabled title="售后处理中，已暂停自动确认收货">确认收货</button><button class="btn btn-sm" disabled title="该订单已有处理中的售后申请">申请售后</button>` : `<button class="btn btn-primary btn-sm" data-action="p08-confirm-receive" data-order="${o.orderNo}">确认收货</button><button class="btn btn-sm" data-action="p08-aftersale" data-order="${o.orderNo}">申请售后</button>`}`; }
+      else if (isCredit && o.status === 'WAIT_RECEIVE') {
+        const pend = buyerPendingRefund(o.orderNo);
+        const afterBtn = pend
+          ? `<button class="btn btn-sm" disabled title="该订单已有处理中的售后申请">申请售后</button>`
+          : (o.preConfirmAfterSaleCount || 0) >= 3
+            ? `<button class="btn btn-sm" disabled title="本订单收货前售后次数已达上限，到期将自动确认收货">申请售后</button>`
+            : `<button class="btn btn-sm" data-action="p08-aftersale" data-order="${o.orderNo}">申请售后</button>`;
+        actionsHtml = `<button class="btn btn-sm" data-action="p08-logistics" data-order="${o.orderNo}">查看物流</button>${pend ? `<button class="btn btn-sm" disabled title="售后处理中，已暂停自动确认收货">确认收货</button>` : `<button class="btn btn-primary btn-sm" data-action="p08-confirm-receive" data-order="${o.orderNo}">确认收货</button>`}${afterBtn}`;
+      }
       else if (isCredit && o.status === 'COMPLETED') {
         const pending = buyerPendingRefund(o.orderNo);
         let afterSaleBtn, payBillBtn = `<button class="btn btn-primary btn-sm" data-action="p08-repay" data-order="${o.orderNo}">去还款 / 查看账单</button>`;

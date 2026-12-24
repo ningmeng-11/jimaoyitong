@@ -303,7 +303,10 @@
       const pending = pendingRefundOf(o.orderNo);
       return `<div class="order-ops">${detail}<button class="link-btn" data-action="p05-view-logistics" data-order="${o.orderNo}">查看物流</button><button class="link-btn ${pending ? '' : ''}" data-action="p05-aftersale" data-order="${o.orderNo}">售后审核${pending ? ' <span class="badge blue" style="min-width:15px;height:15px;font-size:10px;">1</span>' : ''}</button></div>`;
     }
-    if (o.status === 'COMPLETED') return `<div class="order-ops">${detail}<button class="link-btn" data-action="p05-view-bill" data-order="${o.orderNo}">查看信用账单</button><button class="link-btn" data-action="p05-aftersale" data-order="${o.orderNo}">售后审核</button></div>`;
+    if (o.status === 'COMPLETED') {
+      const pending = pendingRefundOf(o.orderNo);
+      return `<div class="order-ops">${detail}<button class="link-btn" data-action="p05-view-bill" data-order="${o.orderNo}">查看信用账单</button><button class="link-btn" data-action="p05-aftersale" data-order="${o.orderNo}">售后审核${pending ? ' <span class="badge blue" style="min-width:15px;height:15px;font-size:10px;">1</span>' : ''}</button></div>`;
+    }
     return `<div class="order-ops">${detail}</div>`;
   }
   function sellerOrderRow(o) {
@@ -316,6 +319,7 @@
       statusHtml = `<div class="flex-center gap-4 wrap">${tag('待收货', 'primary')}<span class="countdown ${ar.pending || ar.frozen ? 'paused' : ''}">${icon('clock', 'icon-sm')}剩${ar.left}天自动收货</span></div>${extra ? `<div class="row-note warn">${extra.replace(' · ', '')}</div>` : ''}`;
     }
     if (isCredit && o.status === 'COMPLETED' && !o.arBillNo) statusHtml += `<div class="row-note warn">账单生成中</div>`;
+    if (o.status === 'CANCELLED') statusHtml += `<div class="row-note">${esc(o.cancelReason || '已取消')}</div>`;
     const payHtml = isCredit
       ? `<div class="pay-cell"><span class="tag tag-primary">信用下单</span><div class="pc-sub blue">收货后${o.paymentTermDaysSnapshot}天</div></div>`
       : `<div class="pay-cell"><span class="tag tt-tag">对公转账</span><div class="pc-sub">T/T 预付</div></div>`;
@@ -391,8 +395,10 @@
   };
   App.actions['p05-aftersale'] = (d) => {
     const r = pendingRefundOf(d.order);
-    if (!r) { App.toast('该订单暂无待处理的售后申请', 'info', 2200); return; }
-    App.modals.m05({ refundNo: r.refundNo });
+    if (r) { App.modals.m05({ refundNo: r.refundNo }); return; }
+    const hist = DB.REFUNDS.filter(x => x.orderNo === d.order).slice().sort((a, b) => String(b.applyTime).localeCompare(String(a.applyTime)))[0];
+    if (hist) { App.modals.refundDetail({ refundNo: hist.refundNo }); return; }
+    App.toast('该订单暂无售后记录', 'info', 2200);
   };
   App.actions['p05-tt-action'] = (d) => App.toast(`「${d.text}」仅适用于旧 T/T 外贸订单，信用订单不支持该操作`, 'info', 3000);
 
@@ -579,6 +585,7 @@
      ============================================================ */
   function sellerCommissionBills() { return DB.COMMISSION_BILLS.filter(b => b.supplierId === 'yutai'); }
   App.views.p07 = function () {
+    const f = App.ui.p07; const tab = f.tab || 'bills';
     const bills = sellerCommissionBills();
     const frozen = App.isSupplierFrozen('yutai');
     const effOverdue = App.activeOverdueCommissionBills('yutai');
@@ -615,13 +622,44 @@
         <td class="ops"><button class="link-btn" data-action="p07-detail" data-bill="${b.commissionBillNo}">查看明细</button><button class="link-btn" data-action="p07-export-bill" data-bill="${b.commissionBillNo}">导出CSV</button>${canUpload ? `<button class="link-btn" data-action="p07-upload" data-bill="${b.commissionBillNo}">上传缴费回单</button>` : ''}</td>
       </tr>`;
     }).join('');
-    const content = `<div class="wb-card">
-      <div class="flex-between mb-12 gap-12 wrap">
-        <div><h2 style="font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;">${icon('doc')}平台佣金账单<span class="text-sm muted" style="font-weight:400;">按月出账 · 线下对公打款 · 平台财务核销</span></h2><div class="text-13 muted mt-4">供应商：${esc(DB.SUPPLIERS.yutai.name)} · 平台服务费 ${DB.SUPPLIERS.yutai.commissionRate}% · 按折后行商品实付额（不含运费）计提</div></div>
-        <div class="flex-center gap-8"><button class="btn btn-sm" data-action="p07-bank">${icon('bank', 'icon-sm')}查看平台官方对公收款账户</button><button class="btn btn-primary btn-sm" data-action="p07-merge-pay" ${selected.length ? '' : 'disabled'} title="${selected.length ? '合并上传所选账单的缴费回单' : '请先勾选至少 1 张未结清账单'}">${icon('upload', 'icon-sm')}合并上传缴费回单${selected.length ? `（${selected.length}）` : ''}</button></div>
-      </div>
-      ${banners}
-      <div class="comm-rule-strip">${icon('info', 'icon-sm')}运费不参与计佣，退运费不冲佣。</div>
+    const vouchersAll = DB.COMMISSION_VOUCHERS.filter(v => v.supplierId === 'yutai').slice().sort((a, b) => String(b.submitTime).localeCompare(String(a.submitTime)));
+    const rejectedCount = vouchersAll.filter(v => v.auditStatus === 'REJECTED').length;
+    const tabsHtml = `<div class="sub-tabs" style="margin-bottom:14px;">
+      <button class="stab ${tab === 'bills' ? 'active' : ''}" data-action="p07-tab" data-tab="bills">佣金账单</button>
+      <button class="stab ${tab === 'vouchers' ? 'active' : ''}" data-action="p07-tab" data-tab="vouchers">缴费凭证记录${rejectedCount ? ` <span class="badge">${rejectedCount}</span>` : ''}</button>
+    </div>`;
+    let bodyHtml = '';
+    if (tab === 'vouchers') {
+      const voucherFilter = f.voucherFilter || 'all';
+      const V_META = { PENDING_AUDIT: ['待审核', 'primary'], APPROVED: ['已通过', 'success'], REJECTED: ['已驳回', 'danger'], CLOSED_BY_MANUAL_VERIFY: ['已由主动核销关闭', 'info'] };
+      const vs = vouchersAll.filter(v => voucherFilter === 'all' || v.auditStatus === voucherFilter);
+      const vf = [['all', '全部'], ['PENDING_AUDIT', '待审核'], ['APPROVED', '已通过'], ['REJECTED', '已驳回'], ['CLOSED_BY_MANUAL_VERIFY', '已由主动核销关闭']].map(([k, label]) => `<button class="pill-tab ${voucherFilter === k ? 'active' : ''}" data-action="p07-voucher-filter" data-val="${k}">${label}</button>`).join('');
+      const vtrs = vs.map(v => {
+        const [label, type] = V_META[v.auditStatus] || [v.auditStatus, 'info'];
+        const reason = v.auditStatus === 'REJECTED' ? `<span class="text-red">${esc(v.rejectReason || '—')}</span>` : v.diffReason ? `<span class="text-orange">${esc(v.diffReason)}</span>` : v.auditStatus === 'CLOSED_BY_MANUAL_VERIFY' ? '<span class="muted">已由平台财务主动核销关闭，对应账单无需重复上传</span>' : v.auditStatus === 'PENDING_AUDIT' ? '<span class="muted">等待平台财务审核；待审核回单不视同已缴清</span>' : '<span class="muted">—</span>';
+        const reopenable = v.allocations.map(a => App.commissionBill(a.commissionBillNo)).filter(b => b && b.unpaidAmount > 0);
+        let ops = `<button class="link-btn" data-action="p07-voucher-receipt" data-voucher="${v.voucherNo}">查看回单</button>`;
+        if (v.auditStatus === 'REJECTED') ops += `<button class="link-btn ${reopenable.length ? '' : 'disabled'}" data-action="p07-reupload" data-voucher="${v.voucherNo}" ${reopenable.length ? '' : 'data-disabled-tip="原凭证关联账单已结清，无需重新上传"'}>重新上传</button>`;
+        return `<tr>
+          <td><div class="bill-no">${v.voucherNo}</div><div class="sub-line">提交 ${esc(v.submitTime)}</div></td>
+          <td class="num"><b>${money(v.voucherAmount)}</b></td>
+          <td class="num">${v.verifiedTotalAmount == null ? '<span class="muted">—</span>' : money(v.verifiedTotalAmount)}</td>
+          <td class="nowrap">${v.payDate}</td>
+          <td class="nowrap">${esc(v.bankRefNo)}</td>
+          <td>${v.allocations.map(a => `${a.commissionBillNo}（${money(a.applyAmount)}）`).join('<br>')}</td>
+          <td>${tag(label, type)}${v.receiveDate ? `<div class="sub-line">收款日 ${v.receiveDate}</div>` : ''}</td>
+          <td style="max-width:240px;line-height:1.5;">${reason}</td>
+          <td class="ops">${ops}</td>
+        </tr>`;
+      }).join('');
+      bodyHtml = `<div class="flex-between mb-10 wrap gap-8"><div class="pill-tabs">${vf}</div><span class="text-sm muted">${icon('info', 'icon-sm')} 被驳回的缴费回单可核对原因后一键重新上传</span></div>
+        <div class="table-wrap"><table class="el-table">
+          <thead><tr><th>凭证号 / 提交时间</th><th class="num">申报金额</th><th class="num">实核金额</th><th>打款日期</th><th>银行流水号</th><th>关联账单</th><th>状态</th><th>差异说明 / 驳回原因</th><th>操作</th></tr></thead>
+          <tbody>${vtrs || `<tr><td colspan="9">${emptyState('暂无符合条件的缴费凭证')}</td></tr>`}</tbody>
+        </table></div>
+        <div class="list-footer"><span>共 ${vs.length} 张缴费凭证</span></div>`;
+    } else {
+      bodyHtml = `<div class="comm-rule-strip">${icon('info', 'icon-sm')}运费不参与计佣，退运费不冲佣。</div>
       <div class="comm-toolbar">
         <div class="ct-summary"><span class="ct-sum-label">待缴佣金合计<span class="ct-sum-value">${money(totalUnpaid)}</span></span><span class="ct-sub">待缴账单 ${totalUnpaidBills} 笔${selected.length ? ` · 已选 ${selected.length} 笔（未缴合计 ${money(selectedTotal)}）` : ''}</span></div>
         <div class="ct-sub">${frozen ? `<span class="text-red">店铺当前处于佣金逾期冻结态</span>` : `<span class="text-green">当前未处于佣金逾期冻结态</span>`}</div>
@@ -633,7 +671,16 @@
           <tbody>${trs || `<tr><td colspan="12">${emptyState('暂无月结佣金账单')}</td></tr>`}</tbody>
         </table>
       </div>
-      <div class="list-footer"><span>共 ${bills.length} 张月结佣金账单 · 每月 15 日为缴费截止日</span></div>
+      <div class="list-footer"><span>共 ${bills.length} 张月结佣金账单 · 每月 15 日为缴费截止日</span></div>`;
+    }
+    const content = `<div class="wb-card">
+      <div class="flex-between mb-12 gap-12 wrap">
+        <div><h2 style="font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;">${icon('doc')}平台佣金账单<span class="text-sm muted" style="font-weight:400;">按月出账 · 线下对公打款 · 平台财务核销</span></h2><div class="text-13 muted mt-4">供应商：${esc(DB.SUPPLIERS.yutai.name)} · 平台服务费 ${DB.SUPPLIERS.yutai.commissionRate}% · 按折后行商品实付额（不含运费）计提</div></div>
+        <div class="flex-center gap-8"><button class="btn btn-sm" data-action="p07-bank">${icon('bank', 'icon-sm')}查看平台官方对公收款账户</button>${tab === 'bills' ? `<button class="btn btn-primary btn-sm" data-action="p07-merge-pay" ${selected.length ? '' : 'disabled'} title="${selected.length ? '合并上传所选账单的缴费回单' : '请先勾选至少 1 张未结清账单'}">${icon('upload', 'icon-sm')}合并上传缴费回单${selected.length ? `（${selected.length}）` : ''}</button>` : ''}</div>
+      </div>
+      ${tabsHtml}
+      ${banners}
+      ${bodyHtml}
     </div>`;
     return App.wbShell('p07', content);
   };
@@ -642,6 +689,16 @@
     if (el.checked) { if (!f.selectedBills.includes(d.bill)) f.selectedBills.push(d.bill); }
     else f.selectedBills = f.selectedBills.filter(n => n !== d.bill);
     App.refresh();
+  };
+  App.actions['p07-tab'] = (d) => { App.ui.p07.tab = d.tab; App.refresh(); };
+  App.actions['p07-voucher-filter'] = (d) => { App.ui.p07.voucherFilter = d.val; App.refresh(); };
+  App.actions['p07-voucher-receipt'] = (d) => { const v = App.commissionVoucher(d.voucher); if (v) App.modals.receipt({ title: '佣金缴费回单预览', kind: 'com', voucher: v }); };
+  App.actions['p07-reupload'] = (d) => {
+    const v = App.commissionVoucher(d.voucher); if (!v) return;
+    const reopen = v.allocations.map(a => App.commissionBill(a.commissionBillNo)).filter(b => b && b.unpaidAmount > 0);
+    if (!reopen.length) { App.toast('原凭证关联账单已结清，无需重新上传', 'info'); return; }
+    if (new Set(reopen.map(b => b.supplierId)).size > 1) { App.toast('原凭证账单归属异常，请重新选择账单', 'warning'); return; }
+    App.modals.m07({ billNos: reopen.map(b => b.commissionBillNo), prefill: { voucherAmount: Math.min(v.voucherAmount, round2(reopen.reduce((s, b) => s + b.unpaidAmount, 0))), bankRefNo: v.bankRefNo, payDate: v.payDate }, reuploadFrom: v.voucherNo });
   };
   App.actions['p07-bank'] = () => App.modals.platformBank({ mode: 'info' });
   App.actions['p07-merge-pay'] = () => {

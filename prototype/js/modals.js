@@ -525,11 +525,14 @@
               const goods = ord.goods[l.lineIndex]; if (!goods) return;
               const rate = ord.commissionRateSnapshot;
               const lineId = App.orderLineId(l.lineIndex);
-              const charged = round2((goods.payAmount - (goods.preConfirmRefundAmount || 0)) * rate / 100);
+              const lineGoodsCap = round2(goods.payAmount - (goods.preConfirmRefundAmount || 0));
+              const charged = round2(lineGoodsCap * rate / 100);
               const priorDeduct = round2(DB.COMMISSION_DETAILS.filter(d => d.itemType === 'REFUND_DEDUCT' && d.orderNo === ord.orderNo && d.sourceLineId === lineId).reduce((s, d) => s + Math.abs(d.commissionAmount || 0), 0));
               const remainCap = Math.max(0, round2(charged - priorDeduct));
+              const priorRefundedLine = round2(DB.REFUNDS.filter(rr => rr.orderNo === ord.orderNo && rr.stage === 'POST_CONFIRM' && rr.status === 'APPROVED').reduce((s, rr) => s + (rr.lines || []).filter(x => x.lineIndex === l.lineIndex).reduce((ss, x) => ss + (x.refundLineAmount || 0), 0), 0));
+              const totalRefundedLine = round2(priorRefundedLine + l.refundLineAmount);
               const raw = round2(l.refundLineAmount * rate / 100);
-              const deduct = round2(Math.min(raw, remainCap));
+              const deduct = totalRefundedLine >= lineGoodsCap - 0.004 ? remainCap : round2(Math.min(raw, remainCap));
               if (deduct <= 0) return;
               deductTotal = round2(deductTotal + deduct);
               const month = App.resolveBillingMonth(ord.supplierId, today().slice(0, 7));
@@ -898,21 +901,25 @@
   /* ============================================================
      M07 · 上传佣金缴费回单
      ============================================================ */
-  App.modals.m07 = function ({ billNos }) {
+  App.modals.m07 = function ({ billNos, prefill, reuploadFrom }) {
     const bills = (billNos || []).map(App.commissionBill).filter(b => b && b.unpaidAmount > 0).sort((a, b) => String(a.billingMonth).localeCompare(String(b.billingMonth)) || String(a.issueDate).localeCompare(String(b.issueDate)));
     if (!bills.length) { App.toast('请选择至少 1 张未结清佣金账单', 'warning'); return; }
     if (new Set(bills.map(b => b.supplierId)).size > 1) { App.toast('仅支持合并同一供应商的未结清佣金账单', 'warning'); return; }
     const sumUnpaid = round2(bills.reduce((s, b) => s + b.unpaidAmount, 0));
     const minDate = bills.reduce((mx, b) => maxDate(mx, b.issueDate), '0000-01-01');
     const pb = DB.PLATFORM_BANK;
-    const state = { total: sumUnpaid, allocs: {}, payDate: today(), bankRefNo: '', files: [] };
+    let initTotal = sumUnpaid;
+    if (prefill && prefill.voucherAmount > 0) initTotal = round2(Math.min(prefill.voucherAmount, sumUnpaid));
+    const state = { total: initTotal, allocs: {}, payDate: today(), bankRefNo: (prefill && prefill.bankRefNo) || '', files: [] };
     bills.forEach(b => { state.allocs[b.commissionBillNo] = 0; });
     function distribute(total) {
       let remain = round2(Math.max(0, Math.min(total, sumUnpaid)));
       bills.forEach(b => { const a = round2(Math.min(b.unpaidAmount, remain)); state.allocs[b.commissionBillNo] = a; remain = round2(remain - a); });
     }
-    distribute(sumUnpaid);
+    distribute(initTotal);
+    if (prefill && prefill.payDate && prefill.payDate >= minDate && prefill.payDate <= today()) state.payDate = prefill.payDate;
     const body = `
+      ${reuploadFrom ? `<div class="alert alert-info mb-10">${icon('info')}<div>已带入原被驳回凭证 <b>${esc(reuploadFrom)}</b> 的账单与打款信息，请核对回单后重新提交；原驳回凭证保留在历史记录中。</div></div>` : ''}
       <div class="m07-red-remind">${icon('warning', 'icon-sm')}<span>待审核回单不视同已缴清，请预留平台财务审核时间，避免 15 日临近截止打款导致次日冻结。</span></div>
       <div class="m07-account-card">
         <div class="ma-head"><div class="ma-title">${icon('bank', 'icon-sm')}平台官方对公收款账户（请按此账户线下对公打款）</div><button type="button" class="copy-text" data-copy="${App.formatAcct(pb.accountNo)}" data-copy-tip="已复制平台收款账号">${icon('copy', 'icon-sm')}一键复制账号</button></div>
@@ -924,7 +931,7 @@
         </div>
       </div>
       <div class="m09-total-row">
-        <div class="mtr-left"><label style="font-size:13px;color:#606266;font-weight:600;">本次打款总金额</label><div class="input-group"><span class="addon">¥</span><input class="input" id="m07-total" inputmode="decimal" value="${sumUnpaid.toFixed(2)}" style="text-align:right;font-weight:700;"></div></div>
+        <div class="mtr-left"><label style="font-size:13px;color:#606266;font-weight:600;">本次打款总金额</label><div class="input-group"><span class="addon">¥</span><input class="input" id="m07-total" inputmode="decimal" value="${initTotal.toFixed(2)}" style="text-align:right;font-weight:700;"></div></div>
         <div class="mtr-hint">默认按账期月份从早到晚自动分摊，可手动微调单笔拟缴金额；各笔分摊金额合计须等于打款总额。</div>
       </div>
       <div class="m09-bills-table"><div class="table-wrap"><table class="el-table compact m07-sel-table">
@@ -933,14 +940,14 @@
       </table></div></div>
       <div class="calc-bar" id="m07-calc"></div>
       <div class="m09-form-grid">
-        <div class="form-item" style="margin-bottom:0;"><label class="form-label"><span class="req">*</span>打款日期</label><input type="date" class="input" id="m07-payDate" min="${minDate}" max="${today()}" value="${today()}"><div class="form-help">打款日期不得早于所选账单最晚出账日（${minDate}），且不得晚于今天（${today()}）。</div><div class="form-error hidden" id="m07-date-err"></div></div>
-        <div class="form-item" style="margin-bottom:0;"><label class="form-label"><span class="req">*</span>银行流水号</label><input class="input" id="m07-bankRef" maxlength="40" placeholder="请填写银行回单流水号（6~40 位字母/数字/短横线）"><div class="form-error hidden" id="m07-bank-err"></div></div>
+        <div class="form-item" style="margin-bottom:0;"><label class="form-label"><span class="req">*</span>打款日期</label><input type="date" class="input" id="m07-payDate" min="${minDate}" max="${today()}" value="${state.payDate}"><div class="form-help">打款日期不得早于所选账单最晚出账日（${minDate}），且不得晚于今天（${today()}）。</div><div class="form-error hidden" id="m07-date-err"></div></div>
+        <div class="form-item" style="margin-bottom:0;"><label class="form-label"><span class="req">*</span>银行流水号</label><input class="input" id="m07-bankRef" maxlength="40" placeholder="请填写银行回单流水号（6~40 位字母/数字/短横线）" value="${esc(state.bankRefNo)}"><div class="form-error hidden" id="m07-bank-err"></div></div>
       </div>
       <div class="form-item mt-12" style="margin-bottom:4px;"><label class="form-label"><span class="req">*</span>上传回单图（1~5 张，支持 JPG / PNG / PDF，单张 ≤ 10MB）</label><div class="flex-center gap-8 wrap"><input type="file" id="m07-file" accept="image/*,.pdf" multiple style="display:none;"><button type="button" class="btn btn-sm" id="m07-file-demo-btn">${icon('upload', 'icon-sm')}使用示例回单</button><span class="text-sm muted">可选择本地回单图片上传。</span></div><div id="m07-chips"></div><div class="form-error hidden" id="m07-file-err"></div></div>
       <div id="m07-summary-err" class="form-error hidden" style="margin-top:6px;"></div>
       <div class="info-box" style="margin-top:10px;">${icon('info', 'icon-sm')} 合并多月缴费时，提交后生成待审核缴费凭证，不改变账单已核销金额与未缴余额；平台财务核销通过后按账期逐月核销并自动解冻（如全部结清）。</div>`;
     App.openModal({
-      title: '上传佣金缴费回单', subtitle: `合并上传 ${bills.length} 张账单 · 未缴合计 ${money(sumUnpaid)}`, size: 'lg', body,
+      title: reuploadFrom ? '重新上传佣金缴费回单' : '上传佣金缴费回单', subtitle: `${reuploadFrom ? `重新上传 ${esc(reuploadFrom)} · ` : ''}合并上传 ${bills.length} 张账单 · 未缴合计 ${money(sumUnpaid)}`, size: 'lg', body,
       footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m07-submit">${icon('upload', 'icon-sm')}提交缴费回单</button>`,
       closeOnDim: false,
       mount(overlay, close) {
@@ -1028,7 +1035,7 @@
     if (stage === 'POST_CONFIRM' && !o.arBillNo) { App.toast('信用账单正在生成中，请稍后刷新重试', 'warning', 3000); return; }
     const priorPostRefunds = DB.REFUNDS.filter(r => r.orderNo === orderNo && r.stage === 'POST_CONFIRM' && r.status === 'APPROVED');
     const priorPreRefunds = DB.REFUNDS.filter(r => r.orderNo === orderNo && r.stage === 'PRE_CONFIRM' && r.status === 'APPROVED');
-    const remainingCredit = dayRemain(o);
+    const remainingCredit = stage === 'POST_CONFIRM' ? (bill ? bill.unpaidAmount : 0) : dayRemain(o);
     const lineInfo = o.goods.map((g, idx) => {
       const postGoodsRefunded = round2(priorPostRefunds.reduce((s, r) => s + r.lines.filter(l => l.lineIndex === idx).reduce((ss, l) => ss + l.refundLineAmount, 0), 0));
       const preGoodsRefunded = round2(priorPreRefunds.reduce((s, r) => s + r.lines.filter(l => l.lineIndex === idx).reduce((ss, l) => ss + l.refundLineAmount, 0), 0));
@@ -1078,8 +1085,7 @@
             if (!isFinite(val)) e = '请输入退款金额'; else if (val < 0.01 - 0.004) e = '退款金额须 ≥ ¥0.01'; else if (val > l.maxGoods + 0.004) e = `退款金额不能超过可退上限 ${money(l.maxGoods)}`;
             if (e) { invalid = true; lineErr(l.idx, e); inp.classList.add('is-error'); } else { lineErr(l.idx, ''); inp.classList.remove('is-error'); goodsTotal = round2(goodsTotal + round2(val)); }
           });
-          if (checkedCount === 0) { invalid = true; if (showAll) errBox(q, 'm08-lines-err', '请至少勾选 1 个商品行并填写退款金额'); else errBox(q, 'm08-lines-err', ''); }
-          else if (invalid) errBox(q, 'm08-lines-err', '请修正商品退款金额后再提交'); else errBox(q, 'm08-lines-err', '');
+          if (invalid) errBox(q, 'm08-lines-err', '请修正商品退款金额后再提交'); else errBox(q, 'm08-lines-err', '');
           const fEl = q('#m08-freight'); const fRaw = fEl.value.trim(); const fVal = fRaw === '' ? 0 : Number(fRaw);
           let fe = '';
           if (fRaw !== '' && (!isFinite(fVal) || fVal < 0)) fe = '退运费额须为不小于 0 的数字';
@@ -1089,7 +1095,8 @@
           const reason = q('#m08-reason').value.trim(); let re = '';
           if (reason.length < 5 || reason.length > 200) { re = '请填写申请原因（5~200 字），便于供应商审核'; if (showAll || reason.length > 0) { invalid = true; setErr(q, 'm08-reason-err', '#m08-reason', re); } else setErr(q, 'm08-reason-err', null, ''); }
           else setErr(q, 'm08-reason-err', null, '');
-          if (checkedCount === 0 || invalid) invalid = true;
+          if (total < 0.01 - 0.004) { invalid = true; if (showAll) errBox(q, 'm08-summary-err', '请填写商品退款金额或退运费额，且退款合计须 ≥ ¥0.01'); else errBox(q, 'm08-summary-err', ''); }
+          else errBox(q, 'm08-summary-err', '');
           // 预览
           if (stage === 'POST_CONFIRM') {
             const unpaidBefore = bill ? bill.unpaidAmount : 0; const rel = round2(Math.min(total, unpaidBefore)); const ov = round2(Math.max(0, total - unpaidBefore));
