@@ -522,7 +522,7 @@
         <div class="sf-steps">${stepsHtml}</div>
         ${content}
       </main>
-      <footer class="sf-footer"><div class="sf-footer-inner"><div>© 2026 冀贸易通 · 河北省内外贸一体化综合服务平台（原型演示）</div><div><a data-action="nav" data-view="cart">进货车</a><a data-action="sf-footer-credit">信用支付说明</a><a data-action="sf-footer-bank">对公收款账户</a></div></div></footer>
+      <footer class="sf-footer"><div class="sf-footer-inner"><div>© 2026 冀贸易通 · 河北省内外贸一体化综合服务平台</div><div><a data-action="nav" data-view="cart">进货车</a><a data-action="sf-footer-credit">信用支付说明</a><a data-action="sf-footer-bank">对公收款账户</a></div></div></footer>
     </div>`;
   };
 
@@ -567,11 +567,11 @@
     };
     const groups = {
       panel: [{ items: [{ key: 'dashboard', label: '后台首页', view: 'adminP14', sub: 'dashboard' }, { key: 'profile', label: '个人资料', placeholder: true, group: '我的面板' }] }],
-      order: [{ label: '订单', items: [{ key: 'orderList', label: '订单列表（存量）', placeholder: true, group: '订单管理' }, { key: 'creditAftersale', label: '信用订单售后管理', view: 'adminP14', sub: 'aftersales', isNew: true }, { key: 'refundList', label: '退款管理（存量）', placeholder: true, group: '订单管理' }] }],
-      goods: [{ label: '商品', items: [{ key: 'goodsList', label: '商品列表（存量）', placeholder: true, group: '商品管理' }, { key: 'goodsCategory', label: '商品分类（存量）', placeholder: true, group: '商品管理' }, { key: 'goodsAudit', label: '商品审核（存量）', placeholder: true, group: '商品管理' }] }],
-      user: [{ label: '用户', items: [{ key: 'supplierList', label: '供应商列表', view: 'adminP14', sub: 'suppliers' }, { key: 'distributorAdmin', label: '分销商管理（存量）', placeholder: true, group: '用户管理' }, { key: 'merchantAudit', label: '商户入驻审核（存量）', placeholder: true, group: '用户管理' }] }],
-      system: [{ label: '系统', items: [{ key: 'roles', label: '角色管理', view: 'adminP14', sub: 'roles' }, { key: 'menuManage', label: '系统菜单管理（存量）', placeholder: true, group: '系统设置' }, { key: 'sysConfig', label: '系统设置（存量）', placeholder: true, group: '系统设置' }] }],
-      extension: [{ label: '扩展', items: [{ key: 'plugins', label: '插件管理（存量）', placeholder: true, group: '扩展管理' }, { key: 'extList', label: '扩展列表（存量）', placeholder: true, group: '扩展管理' }] }],
+      order: [{ label: '订单', items: [{ key: 'orderList', label: '订单列表', placeholder: true, group: '订单管理' }, { key: 'creditAftersale', label: '信用订单售后管理', view: 'adminP14', sub: 'aftersales', isNew: true }, { key: 'refundList', label: '退款管理', placeholder: true, group: '订单管理' }] }],
+      goods: [{ label: '商品', items: [{ key: 'goodsList', label: '商品列表', placeholder: true, group: '商品管理' }, { key: 'goodsCategory', label: '商品分类', placeholder: true, group: '商品管理' }, { key: 'goodsAudit', label: '商品审核', placeholder: true, group: '商品管理' }] }],
+      user: [{ label: '用户', items: [{ key: 'supplierList', label: '供应商列表', view: 'adminP14', sub: 'suppliers' }, { key: 'distributorAdmin', label: '分销商管理', placeholder: true, group: '用户管理' }, { key: 'merchantAudit', label: '商户入驻审核', placeholder: true, group: '用户管理' }] }],
+      system: [{ label: '系统', items: [{ key: 'roles', label: '角色管理', view: 'adminP14', sub: 'roles' }, { key: 'menuManage', label: '系统菜单管理', placeholder: true, group: '系统设置' }, { key: 'sysConfig', label: '系统设置', placeholder: true, group: '系统设置' }] }],
+      extension: [{ label: '扩展', items: [{ key: 'plugins', label: '插件管理', placeholder: true, group: '扩展管理' }, { key: 'extList', label: '扩展列表', placeholder: true, group: '扩展管理' }] }],
       finance: [
         { label: '信用监控（只读）', items: [{ key: 'creditAccounts', label: '分销商授信监控', view: 'adminCreditAccounts' }, { key: 'creditBills', label: '信用应收账单监控', view: 'adminCreditBills' }] },
         { label: '平台月结佣金', items: [{ key: 'commissionBills', label: '月结佣金账单管理', view: 'adminCommissionBills', isNew: true }, { key: 'platformBank', label: '平台对公收款账户', view: 'adminPlatformBank' }] },
@@ -810,7 +810,7 @@
     App.navigate(d.view, params);
   };
   App.actions['nav-placeholder'] = (d) => {
-    App.navigate('placeholder', { title: d.title || '存量页面', menuKey: d.menuKey || 'home', group: d.group || '', shell: d.shell || 'workbench' });
+    App.navigate('placeholder', { title: d.title || '功能建设中', menuKey: d.menuKey || 'home', group: d.group || '', shell: d.shell || 'workbench' });
   };
   App.actions['toggle-wb-menu'] = (d, el) => {
     el.classList.toggle('open');
@@ -820,12 +820,12 @@
   App.actions['wb-toggle-sidebar'] = () => {
     const sh = $('.wb-shell'); if (sh) sh.classList.toggle('wb-side-collapsed');
   };
-  App.actions['topbar-note'] = () => App.toast('留言投诉为工作台存量入口（原型仅保留展示）', 'info', 2000);
+  App.actions['topbar-note'] = () => App.toast('该功能暂未开放', 'info', 2000);
   App.actions['topbar-user'] = () => App.toast('当前登录：冀贸易通用户GPM1000（买/卖双角色合一演示账号）', 'info', 2400);
   App.actions['sf-switch-workbench'] = () => App.navigate('p03');
   App.actions['sf-user'] = () => App.toast('当前买家：张三（河北诚达商贸）· 金牌分销商 · 9 折进货价', 'info', 2400);
-  App.actions['sf-search'] = () => App.toast('原型聚焦进货车与单店结算链路，搜索为存量入口', 'info', 2000);
-  App.actions['sf-search-btn'] = () => App.toast('原型聚焦进货车与单店结算链路，搜索为存量入口', 'info', 2000);
+  App.actions['sf-search'] = () => App.toast('该功能暂未开放', 'info', 2000);
+  App.actions['sf-search-btn'] = () => App.toast('该功能暂未开放', 'info', 2000);
   App.actions['sf-footer-credit'] = () => App.toast('信用额度支付仅支持国内人民币（CNY）现货采购商品，单笔不支持混合支付', 'info', 2600);
   App.actions['sf-footer-bank'] = () => App.toast('对公收款账户请登录后前往「分销中心 → 我的分销商 → 对公收款账户设置」查看', 'info', 2600);
   App.actions['demo-collapse'] = () => { App.state.demo.demoCollapsed = !App.state.demo.demoCollapsed; App.renderDemoBar(); };
@@ -848,10 +848,10 @@
     const map = {
       panel: () => { App.ui.p14.sub = 'dashboard'; App.navigate('adminP14', { sub: 'dashboard' }); },
       order: () => { App.ui.p14.sub = 'aftersales'; App.navigate('adminP14', { sub: 'aftersales' }); },
-      goods: () => App.navigate('adminPlaceholder', { module: 'goods', sideKey: 'goodsList', title: '商品列表（存量）', group: '商品管理' }),
+      goods: () => App.navigate('adminPlaceholder', { module: 'goods', sideKey: 'goodsList', title: '商品列表', group: '商品管理' }),
       user: () => { App.ui.p14.sub = 'suppliers'; App.navigate('adminP14', { sub: 'suppliers' }); },
       system: () => { App.ui.p14.sub = 'roles'; App.navigate('adminP14', { sub: 'roles' }); },
-      extension: () => App.navigate('adminPlaceholder', { module: 'extension', sideKey: 'plugins', title: '插件管理（存量）', group: '扩展管理' }),
+      extension: () => App.navigate('adminPlaceholder', { module: 'extension', sideKey: 'plugins', title: '插件管理', group: '扩展管理' }),
       finance: () => App.navigate('adminCreditAccounts')
     };
     if (map[m]) map[m]();

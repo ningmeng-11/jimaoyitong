@@ -192,7 +192,7 @@
     {
       orderNo: 'ORD20261218001T', supplierId: 'yutai', buyerId: 'zhangsan', status: 'WAIT_PAY', payType: 'TT', currency: 'USD', priceTerm: 'FOB', paymentTerm: '100% T/T预付',
       goodsAmount: 200, freightAmount: 0, totalAmount: 200, discountAmount: 0, paymentTermDaysSnapshot: 0, commissionRateSnapshot: 0, commissionAmountSnapshot: 0,
-      goods: [{ skuId: '', name: '测试商品（外贸·美元）', spec: 'FOB 天津港 / 订单贸易商品', originPrice: 0, unitPrice: 100, qty: 2, payAmount: 200, preConfirmRefundAmount: 0, thumb: 'thumb-export', thumbChar: '出' }],
+      goods: [{ skuId: '', name: '冀泰甄选·出口坚果礼箱（FOB 天津港）', spec: 'FOB 天津港 / 订单贸易商品', originPrice: 0, unitPrice: 100, qty: 2, payAmount: 200, preConfirmRefundAmount: 0, thumb: 'thumb-export', thumbChar: '出' }],
       receiver: RECEIVERS.zhangsan, orderTime: '2026-12-18 11:20', shippedAt: null, autoConfirmDeadline: null, confirmedAt: null, afterSaleDeadline: null,
       autoConfirmFrozenByCS: false, arBillNo: null, creditReleased: 0, cancelReason: '', cancelTime: null, logistics: null, preConfirmAfterSaleCount: 0, autoConfirmDelayCount: 0,
       oldTt: { voucherNo: 'TTV20261218001', voucherStatus: 'PENDING_AUDIT', paidAmount: 0, submitTime: '2026-12-18 14:10' }
@@ -200,7 +200,7 @@
     {
       orderNo: 'ORD20261215002T', supplierId: 'yutai', buyerId: 'zhangsan', status: 'COMPLETED', payType: 'TT', currency: 'USD', priceTerm: 'FOB', paymentTerm: '100% T/T预付',
       goodsAmount: 100000, freightAmount: 0, totalAmount: 100000, discountAmount: 0, paymentTermDaysSnapshot: 0, commissionRateSnapshot: 0, commissionAmountSnapshot: 0,
-      goods: [{ skuId: '', name: '测试商品（外贸·美元）', spec: 'FOB / 订单贸易商品', originPrice: 0, unitPrice: 100000, qty: 1, payAmount: 100000, preConfirmRefundAmount: 0, thumb: 'thumb-export', thumbChar: '出' }],
+      goods: [{ skuId: '', name: '冀泰甄选·出口坚果礼箱（FOB 天津港）', spec: 'FOB / 订单贸易商品', originPrice: 0, unitPrice: 100000, qty: 1, payAmount: 100000, preConfirmRefundAmount: 0, thumb: 'thumb-export', thumbChar: '出' }],
       receiver: RECEIVERS.zhangsan, orderTime: '2026-12-15 09:35', shippedAt: null, autoConfirmDeadline: null, confirmedAt: '2026-12-28 10:00', afterSaleDeadline: null,
       autoConfirmFrozenByCS: false, arBillNo: null, creditReleased: 0, cancelReason: '', cancelTime: null, logistics: null, preConfirmAfterSaleCount: 0, autoConfirmDelayCount: 0,
       oldTt: { voucherNo: 'TTV20261215002', voucherStatus: 'APPROVED', paidAmount: 100000, submitTime: '2026-12-16 10:20' }
@@ -368,18 +368,18 @@
 
   const CHANGE_LOGS = {
     acc_yt_zs: [
-      { logNo: 'CHG202612050002', changeType: 'LIMIT_ADJUST', beforeSnapshot: 'creditLimit: ¥80,000.00', afterSnapshot: 'creditLimit: ¥100,000.00', remark: '年终备货旺季，临时上调授信 20,000 元', operator: '河北誉泰食品有限公司（主账号）', createdAt: '2026-12-05 14:10' },
-      { logNo: 'CHG202612010001', changeType: 'ENABLE', beforeSnapshot: 'creditEnabled: false；creditLimit: ¥0.00；paymentTermDays: 30', afterSnapshot: 'creditEnabled: true；creditLimit: ¥80,000.00；paymentTermDays: 30', remark: '首次开通信用授信，已线下收取保证金 ¥20,000.00', operator: '河北誉泰食品有限公司（主账号）', createdAt: '2026-12-01 09:30' }
+      { logNo: 'CHG202612050002', changeType: 'LIMIT_ADJUST', beforeSnapshot: '授信总额度：¥80,000.00', afterSnapshot: '授信总额度：¥100,000.00', remark: '年终备货旺季，临时上调授信 20,000 元', operator: '河北誉泰食品有限公司（主账号）', createdAt: '2026-12-05 14:10' },
+      { logNo: 'CHG202612010001', changeType: 'ENABLE', beforeSnapshot: '授信状态：关闭；授信总额度：¥0.00；账期：30天', afterSnapshot: '授信状态：开启；授信总额度：¥80,000.00；账期：30天', remark: '首次开通信用授信，已线下收取保证金 ¥20,000.00', operator: '河北誉泰食品有限公司（主账号）', createdAt: '2026-12-01 09:30' }
     ],
     acc_yt_ls: [
-      { logNo: 'CHG202610080001', changeType: 'ENABLE', beforeSnapshot: 'creditEnabled: false；creditLimit: ¥0.00；paymentTermDays: 30', afterSnapshot: 'creditEnabled: true；creditLimit: ¥30,000.00；paymentTermDays: 15', remark: '李四商贸长期合作，首批授信 ¥30,000.00，账期 15 天', operator: '河北誉泰食品有限公司（主账号）', createdAt: '2026-10-08 15:00' }
+      { logNo: 'CHG202610080001', changeType: 'ENABLE', beforeSnapshot: '授信状态：关闭；授信总额度：¥0.00；账期：30天', afterSnapshot: '授信状态：开启；授信总额度：¥30,000.00；账期：15天', remark: '李四商贸长期合作，首批授信 ¥30,000.00，账期 15 天', operator: '河北誉泰食品有限公司（主账号）', createdAt: '2026-10-08 15:00' }
     ],
     acc_yt_ww: [],
     acc_hx_zs: [
-      { logNo: 'CHG202608180001', changeType: 'ENABLE', beforeSnapshot: 'creditEnabled: false；creditLimit: ¥0.00；paymentTermDays: 30', afterSnapshot: 'creditEnabled: true；creditLimit: ¥50,000.00；paymentTermDays: 30', remark: '华信建材首批授信，用于防水辅材常规备货', operator: '石家庄华信建材有限公司（主账号）', createdAt: '2026-08-18 14:00' }
+      { logNo: 'CHG202608180001', changeType: 'ENABLE', beforeSnapshot: '授信状态：关闭；授信总额度：¥0.00；账期：30天', afterSnapshot: '授信状态：开启；授信总额度：¥50,000.00；账期：30天', remark: '华信建材首批授信，用于防水辅材常规备货', operator: '石家庄华信建材有限公司（主账号）', createdAt: '2026-08-18 14:00' }
     ],
     acc_jn_zs: [
-      { logNo: 'CHG202609250001', changeType: 'ENABLE', beforeSnapshot: 'creditEnabled: false；creditLimit: ¥0.00；paymentTermDays: 30', afterSnapshot: 'creditEnabled: true；creditLimit: ¥20,000.00；paymentTermDays: 15', remark: '冀农供应链首批授信，账期 15 天', operator: '河北冀农供应链有限公司（主账号）', createdAt: '2026-09-25 14:30' }
+      { logNo: 'CHG202609250001', changeType: 'ENABLE', beforeSnapshot: '授信状态：关闭；授信总额度：¥0.00；账期：30天', afterSnapshot: '授信状态：开启；授信总额度：¥20,000.00；账期：15天', remark: '冀农供应链首批授信，账期 15 天', operator: '河北冀农供应链有限公司（主账号）', createdAt: '2026-09-25 14:30' }
     ]
   };
 
