@@ -345,7 +345,8 @@
         <div class="form-item"><label class="form-label"><span class="req">*</span>财务联系人</label><input class="input" id="m03-contact" maxlength="20" value="${esc(local.contact)}" placeholder="请输入财务联系人姓名"><div class="form-error hidden" id="m03-contact-err"></div></div>
         <div class="form-item"><label class="form-label"><span class="req">*</span>财务联系电话</label><input class="input" id="m03-phone" maxlength="20" value="${esc(local.phone)}" placeholder="手机号或座机，如 0311-85661288"><div class="form-error hidden" id="m03-phone-err"></div></div>
       </div>
-      ${isEdit ? `<div class="info-box red" style="line-height:1.7;">${icon('warning', 'icon-sm')} <b>修改收款账号将记录审计日志并向当前存在未结清信用账单的分销商发送站内信提醒。</b>账单已留存下单时账户快照，买家端将高亮提示「供应商已更新收款账号，请按最新账号转账」。</div>` : `<div class="info-box blue" style="line-height:1.7;">${icon('info', 'icon-sm')} 配置有效对公收款账户后，方可在「分销中心 → 我的分销商」开启分销商信用授信；后续修改将记录审计日志并通知存在未结清信用账单的分销商。</div>`}`;
+      ${isEdit ? `<div class="info-box red" style="line-height:1.7;">${icon('warning', 'icon-sm')} <b>修改收款账号将记录审计日志并向当前存在未结清信用账单的分销商发送站内信提醒。</b>账单已留存下单时账户快照，买家端将高亮提示「供应商已更新收款账号，请按最新账号转账」。</div>` : `<div class="info-box blue" style="line-height:1.7;">${icon('info', 'icon-sm')} 配置有效对公收款账户后，方可在「分销中心 → 我的分销商」开启分销商信用授信；后续修改将记录审计日志并通知存在未结清信用账单的分销商。</div>`}
+      ${(App.state.bankAuditLogs || []).length ? `<div class="info-box mt-12" style="line-height:1.8;"><b>最近变更记录：</b>${(App.state.bankAuditLogs || []).slice(0, 3).map(l => `<div style="margin-top:4px;">${esc(l.time)} · ${esc(l.operator)} · ${esc(l.action)}<div class="muted">${esc(l.summary)}</div></div>`).join('')}</div>` : ''}`;
     App.openModal({
       title: isEdit ? '修改信用对公收款账户' : '配置信用对公收款账户', subtitle: '店铺管理 → 交易资质', body,
       footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="m03-save">${isEdit ? '保存修改' : '保存并启用'}</button>`,
@@ -370,11 +371,27 @@
         q('#m03-save').addEventListener('click', () => {
           if (!validate(true)) { App.toast('请先修正对公收款账户表单中的错误', 'warning', 2400); return; }
           const accountNo = acctEl.value.replace(/\D/g, '');
+          const oldBank = { bank: bank.bank, accountNo: bank.accountNo, contact: bank.contact, phone: bank.phone };
           const oldAcct = bank.accountNo;
-          sup.bank = { accountName: bank.accountName, bank: bankEl.value.trim(), accountNo, contact: contactEl.value.trim(), phone: phoneEl.value.trim() };
+          const nextBank = { accountName: bank.accountName, bank: bankEl.value.trim(), accountNo, contact: contactEl.value.trim(), phone: phoneEl.value.trim() };
+          const changes = [];
+          if (oldBank.bank !== nextBank.bank) changes.push(`开户银行及支行：${oldBank.bank || '—'} → ${nextBank.bank}`);
+          if (oldBank.accountNo !== nextBank.accountNo) changes.push(`对公银行账号：尾号 ${App.tail4(oldBank.accountNo) || '—'} → 尾号 ${App.tail4(nextBank.accountNo)}`);
+          if (oldBank.contact !== nextBank.contact) changes.push(`财务联系人：${oldBank.contact || '—'} → ${nextBank.contact}`);
+          if (oldBank.phone !== nextBank.phone) changes.push(`财务联系电话：${oldBank.phone || '—'} → ${nextBank.phone}`);
+          sup.bank = nextBank;
           App.state.demo.bankConfigured = true;
+          App.state.bankAuditLogs = App.state.bankAuditLogs || [];
+          if (!isEdit || changes.length) {
+            App.state.bankAuditLogs.unshift({
+              logNo: App.genNo('BCH', 4), time: App.simNow(), operator: App.supplierName(sup.id) + '（主账号）',
+              action: isEdit ? '修改信用交易对公收款账户' : '配置信用交易对公收款账户',
+              summary: isEdit ? changes.join('；') : '首次配置信用交易对公收款账户（尾号 ' + App.tail4(accountNo) + '）'
+            });
+          }
           close(); App.refresh();
           if (isEdit && oldAcct !== accountNo) App.toast('对公收款账户已修改并记录审计日志；已向当前存在未结清信用账单的分销商发送站内信提醒', 'success', 3600);
+          else if (isEdit && changes.length) App.toast('对公收款账户已修改并记录审计日志', 'success', 3000);
           else if (isEdit) App.toast('信用交易对公收款账户已保存', 'success', 2400);
           else App.toast('信用交易对公收款账户已配置，已满足开启信用授信的对公账户前置条件', 'success', 3200);
         });
@@ -553,10 +570,19 @@
             cur.creditReleaseAmount = actualRelease; cur.overflowDelta = 0; cur.status = 'APPROVED'; cur.auditTime = App.simNow();
             const remainingAfter = round2(ord.totalAmount - ord.creditReleased);
             const fullClose = remainingAfter <= 0.004;
+            let autoExtended = false;
             if (fullClose) { ord.status = 'CANCELLED'; ord.cancelReason = '收货前售后退款全额退款，订单关闭'; ord.cancelTime = App.simNow(); }
-            cur.auditRemark = `同意${cur.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}：收货前售后退款，释放信用额度 ${money(actualRelease)}；${fullClose ? '全额退款，订单关闭并终止自动收货，不生账单不计佣金' : '部分退款，订单保持待收货并恢复自动收货计时'}；已发货不自动回补商品库存。`;
+            else {
+              const dl = dateOnly(ord.autoConfirmDeadline); const minDl = addDays(today(), 2);
+              if (dl < minDl && (ord.autoConfirmDelayCount || 0) < 2) {
+                ord.autoConfirmDeadline = minDl + ' ' + App.simNow().slice(11);
+                ord.autoConfirmDelayCount = (ord.autoConfirmDelayCount || 0) + 1;
+                autoExtended = true;
+              }
+            }
+            cur.auditRemark = `同意${cur.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}：收货前售后退款，释放信用额度 ${money(actualRelease)}；${fullClose ? '全额退款，订单关闭并终止自动收货，不生账单不计佣金' : (autoExtended ? '部分退款，订单保持待收货并补足至少 48 小时自动收货窗口' : '部分退款，订单保持待收货并恢复自动收货计时')}；已发货不自动回补商品库存。`;
             close(); App.refresh();
-            App.toast(fullClose ? `已同意全额退款：订单已关闭并释放全部剩余信用额度 ${money(actualRelease)}，终止自动收货，不生账单不计佣金；不自动回补库存` : `已同意退款：释放信用额度 ${money(actualRelease)}；订单保持待收货并恢复自动收货计时，不自动回补库存，确认收货时按行净额重算佣金`, 'success', 4200);
+            App.toast(fullClose ? `已同意全额退款：订单已关闭并释放全部剩余信用额度 ${money(actualRelease)}，终止自动收货，不生账单不计佣金；不自动回补库存` : `已同意退款：释放信用额度 ${money(actualRelease)}；订单保持待收货并${autoExtended ? '补足至少 48 小时自动收货窗口' : '恢复自动收货计时'}，不自动回补库存，确认收货时按行净额重算佣金`, 'success', 4200);
           }
         }
         const rejBtn = q('#m05-reject-btn'); if (rejBtn) rejBtn.addEventListener('click', doReject);
@@ -890,7 +916,8 @@
           const bill = App.bill(b.billNo); const rec = (bill.records || []).find(r => r.verifyNo === verifyNo); if (!rec || rec.syncStatus === 'SYNC_SUCCESS') return;
           const acc = App.accountBy(bill.supplierId, bill.buyerId); const before = acc.usedCredit;
           const after = App.addLedger(acc, 'REPAY_VERIFY_RELEASE', rec.verifyNo, bill.billNo, before, -rec.amount, '系统（财务重推释放联动）');
-          const actual = round2(before - after); acc.usedCredit = after; acc.updatedAt = App.simNow(); rec.syncStatus = 'SYNC_SUCCESS'; bill.syncStatus = 'SUCCESS';
+          const actual = round2(before - after); acc.usedCredit = after; acc.updatedAt = App.simNow(); rec.syncStatus = 'SYNC_SUCCESS';
+          bill.syncStatus = (bill.records || []).some(r => r.syncStatus === 'SYNC_FAILED') ? 'SYNC_FAILED' : 'SUCCESS';
           close(); App.refresh();
           App.toast(`已按原核销流水重新推送成功，释放「${App.buyerDisplayName(bill.buyerId)}」信用额度 ${money(actual)}`, 'success', 3400);
         }));

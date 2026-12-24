@@ -181,6 +181,7 @@
   }
   App.views.p04 = function () {
     const sup = DB.SUPPLIERS.yutai;
+    const lastBankLog = (App.state.bankAuditLogs || [])[0];
     const es = App.entryState();
     const bank = sup.bank;
     const leftStatus = es.entryOk ? `<span class="q-status ok">${icon('check', 'icon-sm')}已认证</span>` : `<span class="q-status">未认证 ${icon('chevron-right', 'icon-sm')}</span>`;
@@ -210,6 +211,7 @@
         <span><b>当前进件：</b>${es.entryOk ? '已认证且开户正常' : '未认证'}</span>
         <span><b>对公账户：</b>${es.entryOk && App.state.demo.bankConfigured ? `${esc(bank.bank)} · 尾号 ${App.tail4(bank.accountNo)}` : '未配置'}</span>
         <span class="muted">开启信用授信须先完成收款账户认证并配置信用交易对公收款账户；信用对公账户与左侧收款账户相互独立，不影响现有收款与提现通道。</span>
+        ${lastBankLog ? `<span class="muted">最近变更：${esc(lastBankLog.time)} · ${esc(lastBankLog.summary)}</span>` : ''}
       </div>
     </div>`;
     return App.wbShell('p04', content);
@@ -568,11 +570,11 @@
     const b = App.bill(d.bill); if (!b) return;
     const rec = latestFailedRecord(b); if (!rec) return;
     const acc = App.accountBy(b.supplierId, b.buyerId); const before = acc.usedCredit;
-    const actual = Math.min(before, rec.amount);
-    acc.usedCredit = round2(Math.max(0, before - rec.amount));
-    DB.LEDGERS[acc.id] = DB.LEDGERS[acc.id] || [];
-    DB.LEDGERS[acc.id].push({ ledgerNo: App.genNo('CRD', 6), bizType: 'REPAY_VERIFY_RELEASE', sourceDocNo: rec.verifyNo, relatedBillNo: b.billNo, beforeUsed: before, changeAmount: -actual, afterUsed: acc.usedCredit, operator: '系统（财务重推释放联动）', createdAt: App.simNow() });
-    rec.syncStatus = 'SYNC_SUCCESS'; b.syncStatus = 'SUCCESS'; acc.updatedAt = App.simNow();
+    const after = App.addLedger(acc, 'REPAY_VERIFY_RELEASE', rec.verifyNo, b.billNo, before, -rec.amount, '系统（财务重推释放联动）');
+    const actual = round2(before - after);
+    acc.usedCredit = after; acc.updatedAt = App.simNow();
+    rec.syncStatus = 'SYNC_SUCCESS';
+    b.syncStatus = (b.records || []).some(r => r.syncStatus === 'SYNC_FAILED') ? 'SYNC_FAILED' : 'SUCCESS';
     App.refresh();
     App.toast(`已按核销流水重新推送成功，释放「${App.buyerDisplayName(b.buyerId)}」信用额度 ${money(actual)}`, 'success', 3200);
   };

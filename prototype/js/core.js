@@ -109,6 +109,7 @@
     clock: '2027-02-05 15:30:00',
     seq: { ORD: 20, RFD: 5, VCH: 5, REC: 5, CREC: 3, CVCH: 3, PL: 5, CRD: 20, CHG: 20, CDT: 20 },
     penaltyLogs: [],
+    bankAuditLogs: [],
     adminAuditLogs: [
       { id: 'AL2027020401', time: '2027-02-04 15:02:10', operator: '客服 陈晨', action: '查看售后单', target: 'RFD202702020001', detail: '核对收货前仅退款申请与凭证，订单当前物流状态：运输中' },
       { id: 'AL2026122002', time: '2026-12-20 15:31:20', operator: '供应商 王会计', action: '同意售后退款', target: 'RFD202612200001', detail: '收货后退货退款 ¥4,000.00；账单已核销，全部计入溢收待退，不释放信用额度' }
