@@ -7,15 +7,12 @@
 
   /* ---------------- 公共：分销中心顶部 Tab ---------------- */
   App.distTabs = function (active) {
-    const pending = App.commissionPendingVoucherCount; // placeholder to avoid lint confusion
-    const pendingAR = DB.VOUCHERS.filter(v => v.auditStatus === 'PENDING_AUDIT').length;
     const tabs = [
       { key: 'p03', label: '我的分销商', view: 'p03' },
       { key: 'level', label: '分销商等级管理' },
       { key: 'audit', label: '分销商审核' },
       { key: 'recruit', label: '分销商招募书' },
       { key: 'report', label: '销售报表' },
-      { key: 'p06', label: '信用应收与核销', view: 'p06', badge: pendingAR },
       { key: 'suppliers', label: '我的供应商', view: 'p09Suppliers' }
     ];
     return `<div class="page-tabs">${tabs.map(t => {
@@ -25,7 +22,7 @@
     }).join('')}</div>`;
   };
   App.actions['dist-tab'] = (d) => {
-    if (['p03', 'p06', 'p09Suppliers'].includes(d.target)) App.navigate(d.target);
+    if (['p03', 'p09Suppliers'].includes(d.target)) App.navigate(d.target);
     else App.navigate('placeholder', { title: d.title || '分销中心', group: '分销中心', menuKey: 'p03', shell: 'workbench' });
   };
 
@@ -537,7 +534,12 @@
         </div>
         <div class="list-footer"><span>共 ${vouchers.length} 张凭证</span></div>`;
     }
-    const content = `<div class="wb-card">${App.distTabs('p06')}${metrics}${tabs}${bodyHtml}</div>`;
+    const content = `<div class="wb-card">
+      <div class="flex-between mb-12 gap-12 wrap">
+        <div><h2 style="font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;">${icon('order')}信用应收与核销<span class="text-sm muted" style="font-weight:400;">分销商信用账单对账、回单审核与收款核销</span></h2></div>
+      </div>
+      ${metrics}${tabs}${bodyHtml}
+    </div>`;
     return App.wbShell('p06', content);
   };
   function collectP06() {
