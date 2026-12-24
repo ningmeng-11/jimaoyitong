@@ -148,6 +148,9 @@
       items = cartCalc(st).checked.map(l => ({ skuId: l.sku.skuId, name: l.sku.name, spec: l.sku.spec, originPrice: l.sku.originPrice, unitPrice: l.sku.unitPrice, qty: l.item.qty, payAmount: l.lineTotal, thumb: l.sku.thumb, thumbChar: l.sku.thumbChar, type: '现货采购' }));
       if (useDemo && ['manual', 'overdue', 'store_commission'].includes(mode)) hint = { manual: '手动冻结演示', overdue: '买家逾期冻结演示', store_commission: '店铺信用收单暂停演示' }[mode] + '：信用额度支付置灰不可选' + (mode === 'store_commission' ? '（与该店铺信用状态联动）' : '');
     }
+    const p02 = App.state.ui.p02 || {};
+    const delivery = p02.delivery || '快递配送';
+    if (delivery === '陆运' || delivery === '海运') freight = 0;
     const goodsAmount = round2(items.reduce((s, it) => s + it.payAmount, 0));
     const total = round2(goodsAmount + freight);
     const discount = round2(items.reduce((s, it) => s + Math.max(0, ((it.originPrice || 0) - it.unitPrice) * it.qty), 0));
@@ -169,13 +172,12 @@
     const buyer = DB.BUYERS.zhangsan;
     const buyerAcc = App.accountBy(storeId, 'zhangsan');
     const addresses = DB.ADDRESSES.zhangsan;
-    const p02 = App.state.ui.p02 || {};
     const addrId = p02.addressId || (addresses.find(a => a.default) || addresses[0]).id;
     const address = addresses.find(a => a.id === addrId) || addresses[0];
     let pay = p02.pay || null;
     if (!pay) pay = creditInfo.usable ? 'credit' : (isFx ? 'offline' : 'alipay');
     if (pay === 'credit' && !creditInfo.usable) pay = isFx ? 'offline' : 'alipay';
-    return { storeId, sup, st, useDemo, mode, currency, isFx, items, goodsAmount, freight, total, discount, creditInfo, buyer, buyerAcc, addresses, address, pay, hint, delivery: p02.delivery || '快递配送' };
+    return { storeId, sup, st, useDemo, mode, currency, isFx, items, goodsAmount, freight, total, discount, creditInfo, buyer, buyerAcc, addresses, address, pay, hint, delivery, remarks: p02.remarks || {} };
   }
   App.settleData = settleData;
 
@@ -225,7 +227,7 @@
       <td class="num">${it.originPrice ? `<span class="price-origin">${paid}${num(it.originPrice)}</span>` : ''}<span class="price-discount">${paid}${num(it.unitPrice)}</span></td>
       <td class="center num">× ${it.qty}</td>
       <td class="num"><span class="amount-red">${paid}${num(it.payAmount)}</span></td>
-      <td><div class="msg-wrap"><input class="input msg-input" maxlength="200" placeholder="选填，如规格/交期" data-input="settle-msg-input"><span class="msg-count">0/200</span></div></td>
+      <td><div class="msg-wrap"><input class="input msg-input" maxlength="200" placeholder="选填，如规格/交期" value="${esc((d.remarks || {})[it.skuId || idx] || '')}" data-input="settle-msg-input" data-msg-key="${esc(it.skuId || idx)}"><span class="msg-count">${String((d.remarks || {})[it.skuId || idx] || '').length}/200</span></div></td>
     </tr>`).join('');
     const addrOthers = d.addresses.filter(a => a.id !== d.address.id);
     const addrHtml = `<div class="sf-card">
@@ -309,11 +311,16 @@
   App.actions['settle-edit-address'] = () => App.toast('收货地址修改暂未开放', 'info', 2200);
   App.actions['settle-delivery'] = (d, el) => {
     App.state.ui.p02 = Object.assign({}, App.state.ui.p02 || {}, { delivery: el.value });
-    App.toast(`配送方式已选择：${el.value}（运费按运费模板带出）`, 'info', 2000);
+    App.toast(`配送方式已选择：${el.value}（${el.value === '陆运' || el.value === '海运' ? '运费到付，不计入订单金额' : '运费按运费模板带出'}）`, 'info', 2000);
     App.refresh();
   };
   App.actions['settle-msg-input'] = (d, el) => {
     const c = el.parentElement.querySelector('.msg-count'); if (c) c.textContent = `${el.value.length}/200`;
+    const key = el.dataset.msgKey; if (key !== undefined) {
+      const p02 = App.state.ui.p02 || (App.state.ui.p02 = {});
+      p02.remarks = p02.remarks || {};
+      p02.remarks[key] = el.value;
+    }
   };
   App.actions['go-repay-from-settle'] = () => {
     App.ui.p09.buyer = 'zhangsan'; App.ui.p09.tab = 'bills'; App.ui.p09.billSupplier = 'all'; App.ui.p09.billSub = 'overdue';
@@ -363,6 +370,7 @@
       paymentTermDaysSnapshot: sd.creditInfo.term, commissionRateSnapshot: rate, commissionAmountSnapshot: commissionAmount,
       goods: sd.items.map(it => ({ skuId: it.skuId, name: it.name, spec: it.spec, originPrice: it.originPrice || 0, unitPrice: it.unitPrice, qty: it.qty, payAmount: it.payAmount, preConfirmRefundAmount: 0, thumb: it.thumb, thumbChar: it.thumbChar })),
       receiver: { name: sd.address.name, phone: sd.address.phone, address: `${sd.address.region} ${sd.address.detail}` },
+      delivery: sd.delivery || '快递配送', remark: Object.values(sd.remarks || {}).map(v => String(v || '').trim()).filter(Boolean).join('；'),
       orderTime: App.simNow(), shippedAt: null, autoConfirmDeadline: null, confirmedAt: null, afterSaleDeadline: null,
       autoConfirmFrozenByCS: false, arBillNo: null, creditReleased: 0, cancelReason: '', cancelTime: null, logistics: null,
       preConfirmAfterSaleCount: 0, autoConfirmDelayCount: 0, oldTt: null,

@@ -528,7 +528,7 @@
         <td><div class="flex-center gap-8"><div class="thumb ${acc.supplierId === 'yutai' ? 'thumb-gift' : acc.supplierId === 'huaxin' ? 'thumb-mortar' : 'thumb-grain'}" style="width:34px;height:34px;font-size:13px;">${esc(sup.logoChar)}</div><div><div class="dist-name">${esc(sup.name)}</div><div class="dist-sub">${esc(sup.bank.bank)} · 尾号 ${App.tail4(sup.bank.accountNo)}</div></div></div></td>
         <td>${esc(acc.category)}</td>
         <td>${esc(acc.level)}<div class="cell-sub">${acc.discount < 1 ? (acc.discount * 10) + ' 折' : '无折扣'}</div></td>
-        <td>${tag('合作中', 'success')}</td>
+        <td>${acc.relationStatus === 'ACTIVE' ? tag('合作中', 'success') : tag('已解绑', 'info')}</td>
         <td>${tag(info.label, info.tagType)}<div class="cc-reason ${info.group === 'frozen' ? 'red' : ''}" style="text-align:left;max-width:none;">${esc(info.key === 'normal' ? '额度充足' : info.reasons.join('；'))}</div></td>
         <td class="num"><div class="avail-strong ${info.group === 'frozen' ? '' : ''}" style="${info.group === 'frozen' ? 'color:#909399;' : ''}">${money(App.availableOf(acc))}</div>${App.overAmountOf(acc) > 0 ? `<div class="over-line num">超额 ${money(App.overAmountOf(acc))}</div>` : ''}</td>
         <td class="ops"><button class="link-btn" data-action="p09s-view-credit" data-acc="${acc.id}" data-supplier="${acc.supplierId}">查看额度</button><button class="link-btn" data-action="p09s-repay" data-supplier="${acc.supplierId}" ${unpaid ? '' : 'disabled title="当前无未结清账单"'}>去还款${unpaid ? `（${unpaid}）` : ''}</button></td>
@@ -689,7 +689,15 @@
     if (o.payType !== 'CREDIT') return '';
     if (o.status === 'WAIT_SHIP' || o.status === 'WAIT_RECEIVE') return '待确认收货计提（与货款回收解耦，确认收货即计提）';
     if (o.status === 'CANCELLED') return '订单已取消，不计提佣金';
-    const month = o.confirmedAt ? String(o.confirmedAt).slice(0, 7) : '';
+    const chargeRows = DB.COMMISSION_DETAILS.filter(d => d.itemType === 'CHARGE' && d.orderNo === o.orderNo);
+    if (chargeRows.length) {
+      const months = Array.from(new Set(chargeRows.map(d => d.billingMonth))).sort().join('、');
+      const billed = chargeRows.filter(d => d.billBindStatus === 'BILLED').length;
+      if (billed === chargeRows.length) return `已计入 ${months} 月结佣金账单`;
+      if (billed > 0) return `已计入 ${months} 月结佣金（部分已出账，余下待次月 1 日 02:00 出账）`;
+      return `已计入 ${months} 月结佣金（待次月 1 日 02:00 出账）`;
+    }
+    const month = o.confirmedAt ? App.resolveBillingMonth(o.supplierId, String(o.confirmedAt).slice(0, 7)) : '';
     if (!o.arBillNo) return `已确认收货，佣金计提处理中（账单生成后归属 ${month} 月结）`;
     const issued = DB.COMMISSION_BILLS.some(b => b.supplierId === o.supplierId && b.billingMonth === month);
     return issued ? `已计入 ${month} 月结佣金账单` : `已计入 ${month} 月结佣金（待次月 1 日 02:00 出账）`;
@@ -713,6 +721,8 @@
           <div class="di-item"><div class="di-label">优惠折扣</div><div class="di-value num">-${detailMoney(o, o.discountAmount || 0)}</div></div>
           <div class="di-item"><div class="di-label">价格条款</div><div class="di-value">${isCredit ? '—（信用订单下单后禁改价）' : esc(o.priceTerm)}</div></div>
           <div class="di-item"><div class="di-label">付款条款</div><div class="di-value">${isCredit ? `信用账期 ${o.paymentTermDaysSnapshot} 天` : esc(o.paymentTerm)}</div></div>
+          <div class="di-item"><div class="di-label">配送方式</div><div class="di-value">${esc(o.delivery || '快递配送')}</div></div>
+          ${o.remark ? `<div class="di-item" style="grid-column:1/-1;"><div class="di-label">留言备注</div><div class="di-value">${esc(o.remark)}</div></div>` : ''}
           <div class="di-item"><div class="di-label">订单状态</div><div class="di-value">${tag(PAY_LABEL[o.status] || o.status, o.status === 'COMPLETED' ? 'success' : o.status === 'CANCELLED' ? 'info' : 'primary')}</div></div>
         </div>
         <div class="table-wrap mt-12">
@@ -730,24 +740,27 @@
     let creditOrVoucher = '';
     if (isCredit) {
       const isBuyer = side === 'buyer';
+      const chargeAll = DB.COMMISSION_DETAILS.filter(d => d.itemType === 'CHARGE' && d.orderNo === o.orderNo);
+      const fallbackMonth = o.confirmedAt ? App.resolveBillingMonth(o.supplierId, String(o.confirmedAt).slice(0, 7)) : '';
       const lines = o.goods.map((x, idx) => {
         const base = round2(x.payAmount - (x.preConfirmRefundAmount || 0));
         const comm = round2(base * o.commissionRateSnapshot / 100);
         const lineId = App.orderLineId(idx);
+        const charge = chargeAll.find(d => d.sourceLineId === lineId);
         const refunds = DB.COMMISSION_DETAILS.filter(d => d.itemType === 'REFUND_DEDUCT' && d.orderNo === o.orderNo && d.sourceLineId === lineId);
         const deduct = refunds.reduce((s, d) => s + (d.commissionAmount || 0), 0);
-        return { x, idx, base, comm, deduct, net: round2(comm + deduct) };
+        return { x, idx, base, comm, deduct, net: round2(comm + deduct), billingMonth: charge ? charge.billingMonth : fallbackMonth, billed: !charge || charge.billBindStatus === 'BILLED', hasCharge: !!charge };
       });
       const totBase = round2(lines.reduce((s, l) => s + l.base, 0));
       const totComm = round2(lines.reduce((s, l) => s + l.comm, 0));
       const totDeduct = round2(lines.reduce((s, l) => s + l.deduct, 0));
       const totNet = round2(totComm + totDeduct);
-      const month = o.confirmedAt ? String(o.confirmedAt).slice(0, 7) : '';
+      const month = Array.from(new Set(lines.map(l => l.billingMonth).filter(Boolean))).join('、');
       const snap = !isBuyer ? `<div class="commission-snap">
         <div class="commission-snap-head"><span class="cs-title">${icon('chart', 'icon-sm')}平台月结佣金快照</span><span>${esc(commissionStatusText(o))}</span></div>
         <div class="table-wrap"><table class="el-table">
           <thead><tr><th>商品 / 规格</th><th class="num">折后行实付额</th><th class="num">固化服务费率</th><th class="num">计提佣金</th><th class="num">退佣冲减</th><th class="num">净应缴佣金</th><th>归属账期月</th></tr></thead>
-          <tbody>${lines.map(l => `<tr><td><div class="cell-main">${esc(l.x.name)}</div><div class="cell-sub">${esc(l.x.spec)} ×${l.x.qty}${l.x.preConfirmRefundAmount ? ` · 收货前退款 -${money(l.x.preConfirmRefundAmount)}` : ''}</div></td><td class="num">${money(l.base)}${l.x.preConfirmRefundAmount ? `<div class="cell-sub">原 ${money(l.x.payAmount)}</div>` : ''}</td><td class="num">${o.commissionRateSnapshot}%</td><td class="num">${money(l.comm)}</td><td class="num ${l.deduct < 0 ? 'text-red' : ''}">${l.deduct < 0 ? money(l.deduct) : money(0)}</td><td class="num"><b>${money(l.net)}</b></td><td><span class="nowrap">${month || '待确认收货'}</span>${o.arBillNo ? '' : '<div class="cell-sub">待账单生成</div>'}</td></tr>`).join('')}
+          <tbody>${lines.map(l => `<tr><td><div class="cell-main">${esc(l.x.name)}</div><div class="cell-sub">${esc(l.x.spec)} ×${l.x.qty}${l.x.preConfirmRefundAmount ? ` · 收货前退款 -${money(l.x.preConfirmRefundAmount)}` : ''}</div></td><td class="num">${money(l.base)}${l.x.preConfirmRefundAmount ? `<div class="cell-sub">原 ${money(l.x.payAmount)}</div>` : ''}</td><td class="num">${o.commissionRateSnapshot}%</td><td class="num">${money(l.comm)}</td><td class="num ${l.deduct < 0 ? 'text-red' : ''}">${l.deduct < 0 ? money(l.deduct) : money(0)}</td><td class="num"><b>${money(l.net)}</b></td><td><span class="nowrap">${l.billingMonth || '待确认收货'}</span>${o.arBillNo ? '' : '<div class="cell-sub">待账单生成</div>'}${l.hasCharge && !l.billed ? '<div class="cell-sub">待出账</div>' : ''}</td></tr>`).join('')}
             <tr class="snap-total-row"><td>合计</td><td class="num">${money(totBase)}</td><td class="num">${o.commissionRateSnapshot}%</td><td class="num">${money(totComm)}</td><td class="num ${totDeduct < 0 ? 'text-red' : ''}">${totDeduct < 0 ? money(totDeduct) : money(0)}</td><td class="num">${money(totNet)}</td><td>${month || '—'}</td></tr>
           </tbody>
         </table></div>

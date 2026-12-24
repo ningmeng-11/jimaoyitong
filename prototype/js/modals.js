@@ -1435,7 +1435,7 @@
     App.openModal({
       title: '立即提现', subtitle: '个人中心 → 我的钱包（连连支付）', size: 'sm',
       body: `<div class="wallet-modal-amount"><div><div class="lbl">可提现余额</div><div class="val">${num(w.withdrawable)} 元</div></div><div class="text-sm muted" style="text-align:right;">待结算金额 ${money(w.pendingSettle)}<br>结算后可提现</div></div>
-        <div class="form-item"><label class="form-label"><span class="req">*</span>本次提现金额</label><div class="input-group"><span class="addon">¥</span><input class="input" id="wd-amount" inputmode="decimal" value="3000.00" style="text-align:right;font-weight:700;"></div><div class="form-error hidden" id="wd-err"></div><div class="form-help">单次提现金额须 ≥ ¥0.01 且不超过可提现余额 ${money(w.withdrawable)}；收益按知识 / 好货 / 服务板块汇总至同一钱包提现。</div></div>
+        <div class="form-item"><label class="form-label"><span class="req">*</span>本次提现金额</label><div class="input-group"><span class="addon">¥</span><input class="input" id="wd-amount" inputmode="decimal" value="${Math.min(3000, w.withdrawable).toFixed(2)}" style="text-align:right;font-weight:700;"></div><div class="form-error hidden" id="wd-err"></div><div class="form-help">单次提现金额须 ≥ ¥0.01 且不超过可提现余额 ${money(w.withdrawable)}；收益按知识 / 好货 / 服务板块汇总至同一钱包提现。</div></div>
         <div class="form-item"><label class="form-label">提现方式</label><input class="input" value="连连支付 · 企业对公银行账户（尾号 8821）" disabled></div>
         <div class="info-box blue">${icon('info', 'icon-sm')} 提现申请提交至连连支付通道后预计 1~2 个工作日到账；审核期间可在「收益提现记录」查看进度。</div>`,
       footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="wd-submit">确认提现</button>`,
@@ -1449,7 +1449,11 @@
           if (App.isSupplierFrozen('yutai')) { close(); App.refresh(); App.toast('店铺佣金逾期冻结中，提现申请已被拦截', 'warning', 2600); return; }
           const val = Number(amtEl.value); if (!isFinite(val) || val < 0.01) { setErr(q, 'wd-err', '#wd-amount', '提现金额须 ≥ ¥0.01'); return; }
           if (val > w.withdrawable + 0.004) { setErr(q, 'wd-err', '#wd-amount', `提现金额不能超过可提现余额 ${money(w.withdrawable)}`); return; }
-          close(); App.toast(`已提交提现申请 ${money(val)} 至连连支付`, 'success', 3200);
+          w.withdrawable = round2(Math.max(0, w.withdrawable - val));
+          w.withdrawRecords = w.withdrawRecords || [];
+          w.withdrawRecords.unshift({ id: App.genNo('TX', 4), applyTime: App.simNow(), method: '连连支付', amount: val, status: '连连打款处理中（在途）', finishTime: '—', remark: '提现申请已提交至连连支付通道，预计 1~2 个工作日到账' });
+          App.ui.p10.tab = 'withdraw';
+          close(); App.refresh(); App.toast(`已提交提现申请 ${money(val)} 至连连支付`, 'success', 3200);
         });
       }
     });
