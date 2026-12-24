@@ -427,7 +427,10 @@
   App.modals.m05 = function ({ refundNo }) {
     const r = App.refund(refundNo); if (!r) return;
     const o = App.order(r.orderNo); if (!o) { App.toast('关联订单不存在', 'warning'); return; }
-    if (r.status !== 'PENDING_AUDIT') { App.toast('该售后申请已处理，请刷新后重试', 'info', 2200); return; }
+    if (!['PENDING_AUDIT', 'WAIT_RETURN'].includes(r.status)) { App.toast('该售后申请已处理，请刷新后重试', 'info', 2200); return; }
+    const isWaitReturn = r.status === 'WAIT_RETURN';
+    const isReturnFlow = r.refundType === 'RETURN_REFUND';
+    const returnLg = r.returnLogistics || null;
     if (r.stage === 'POST_CONFIRM' && !o.arBillNo) {
       App.openModal({ title: '信用售后审核', subtitle: r.refundNo, size: 'sm', body: `<div class="alert alert-danger">${icon('warning')}<div><b>信用账单正在生成中，请稍后刷新重试</b><br>订单已确认收货，暂不可同意收货后售后退款。</div></div>`, footer: `<button class="btn btn-primary" data-close-btn>知道了</button>`, mount(ov, close) { ov.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close); } });
       return;
@@ -444,6 +447,7 @@
         ? `对应信用账单 ${bill.billNo} 已结清（未还余额 ¥0.00）：<b>本次不释放任何信用额度</b>，溢收 ${money(refundTotal)} 须由供应商通过线下对公方式退还买家。`
         : `对应账单 ${bill.billNo} 当前未还余额 ${money(unpaidBefore)}：本次仅按未还余额上限释放信用额度 <b>${money(creditRelease)}</b>${overflowDelta > 0 ? `；超出未还余额的 <b class="text-red">${money(overflowDelta)}</b> 计入「溢收待退」，由供应商线下对公退还买家，<b>不释放信用额度</b>` : ''}。`)
       : `收货前售后退款尚未生成应收账单与佣金：本次释放金额不超过订单剩余信用占额（${money(remainingCredit)}），实际释放 <b>${money(creditRelease)}</b>。${willFullClose ? '本次退款将达到全额退款，同意后订单直接关闭/取消、终止 15 天自动收货、<b>不生成应收账单、不计提佣金</b>。' : '部分退款后订单保持待收货并恢复自动收货计时；已发货售后退款不自动回补商品库存。'}`;
+    const rejectForm = isWaitReturn ? '' : `<div class="form-item"><label class="form-label"><span class="req">*</span>驳回原因（仅点击「驳回」时必填，5~200 字）<span class="char-count"><span id="m05-count">0</span>/200</span></label><textarea class="textarea" id="m05-reject" maxlength="200" placeholder="同意退款时无需填写；驳回时必须填写具体原因并透传买家，例如：破损照片与物流签收记录不符，请补充开箱视频后重新申请"></textarea><div class="form-error hidden" id="m05-err"></div></div>`;
     const body = `
       <div class="kv-grid cols-3 mb-12" style="font-size:12px;">
         <div class="kv-item"><span class="k">售后单号</span><span class="v bold">${r.refundNo}</span></div>
@@ -457,16 +461,19 @@
       <div class="calc-bar" style="margin-top:0;margin-bottom:12px;"><span class="cb-item">商品退款额 <strong>${money(r.goodsRefundAmount)}</strong></span><span class="cb-item">退运费额 <strong>${money(r.freightRefundAmount || 0)}</strong></span><span class="cb-item">退款总计 <strong class="red">${money(refundTotal)}</strong></span></div>
       <div class="info-box mb-12"><b>申请原因：</b>${esc(r.reason || '—')}<div class="afs-image-row"><span class="afs-evidence">凭证图 1</span><span class="afs-evidence">凭证图 2</span>${r.evidenceCount > 2 ? `<span class="afs-evidence">+${r.evidenceCount - 2} 张</span>` : ''}</div></div>
       <div class="alert ${r.stage === 'POST_CONFIRM' && (overflowDelta > 0 || unpaidBefore <= 0) ? 'alert-warning' : 'alert-info'} mb-12">${icon('info')}<div><b>${r.stage === 'POST_CONFIRM' ? '收货后退款信用释放与溢收处理：' : '收货前退款处理：'}</b>${calcNote}</div></div>
-      <div class="form-item"><label class="form-label"><span class="req">*</span>驳回原因（仅点击「驳回」时必填，5~200 字）<span class="char-count"><span id="m05-count">0</span>/200</span></label><textarea class="textarea" id="m05-reject" maxlength="200" placeholder="同意退款时无需填写；驳回时必须填写具体原因并透传买家，例如：破损照片与物流签收记录不符，请补充开箱视频后重新申请"></textarea><div class="form-error hidden" id="m05-err"></div></div>`;
+      ${isReturnFlow ? `<div class="info-box ${isWaitReturn && returnLg ? 'blue' : 'amber'} mb-12"><b>退货退款流程：</b>${isWaitReturn ? (returnLg ? `买家已填写退货物流：<b>${esc(returnLg.company || '—')}</b> · 单号 <b>${esc(returnLg.trackingNo || '—')}</b> · 寄回时间 ${esc(returnLg.shippedAt || '—')}。请确认收到退货后完成退款。` : '已同意退货，等待买家填写退货物流信息并寄回商品。') : '同意退货后进入「待买家寄回」，买家填写退货物流信息并寄回后，供应商确认收货再完成退款与信用释放。'}</div>` : ''}
+      ${rejectForm}`;
     App.openModal({
       title: '信用售后审核', subtitle: `${r.refundNo} · ${o.orderNo}`, size: 'lg', body,
-      footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-danger-plain" id="m05-reject-btn">驳回申请</button><button class="btn btn-success" id="m05-approve-btn">${icon('check', 'icon-sm')}同意退款</button>`,
+      footer: isWaitReturn
+        ? `<button class="btn" data-close-btn>取消</button><button class="btn btn-success" id="m05-approve-btn" ${(!returnLg || !returnLg.trackingNo) ? 'disabled title="买家尚未填写退货物流信息"' : ''}>${icon('check', 'icon-sm')}确认收到退货并完成退款</button>`
+        : `<button class="btn" data-close-btn>取消</button><button class="btn btn-danger-plain" id="m05-reject-btn">驳回申请</button><button class="btn btn-success" id="m05-approve-btn">${icon('check', 'icon-sm')}${isReturnFlow ? '同意退货' : '同意退款'}</button>`,
       closeOnDim: false,
       mount(overlay, close) {
         const q = s => overlay.querySelector(s);
         overlay.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close);
         const rejEl = q('#m05-reject');
-        rejEl.addEventListener('input', () => { q('#m05-count').textContent = rejEl.value.length; errBox(q, 'm05-err', ''); rejEl.classList.remove('is-error'); });
+        if (rejEl) rejEl.addEventListener('input', () => { q('#m05-count').textContent = rejEl.value.length; errBox(q, 'm05-err', ''); rejEl.classList.remove('is-error'); });
         function doReject() {
           const reason = rejEl.value.trim();
           if (reason.length < 5 || reason.length > 200) { setErr(q, 'm05-err', '#m05-reject', '驳回时请填写具体原因（5~200 字），便于买家核对后重新申请'); return; }
@@ -480,8 +487,20 @@
           close(); App.refresh();
           App.toast('已驳回售后申请，驳回原因已透传买家；信用额度、账单余额与商品可售数量均不变，订单恢复自动收货计时', 'info', 3400);
         }
+        function agreeReturn() {
+          const cur = App.refund(r.refundNo); if (!cur || cur.status !== 'PENDING_AUDIT' || cur.refundType !== 'RETURN_REFUND') { close(); App.refresh(); App.toast('该售后申请已被处理，请刷新后重试', 'warning'); return; }
+          cur.status = 'WAIT_RETURN'; cur.auditTime = App.simNow(); cur.returnAgreedAt = App.simNow();
+          cur.auditRemark = '同意退货申请，请买家填写退货物流信息并寄回商品；供应商确认收到退货后完成退款。';
+          close(); App.refresh();
+          App.toast('已同意退货申请，等待买家填写退货物流信息并寄回商品', 'success', 3400);
+        }
         function doApprove() {
-          const cur = App.refund(r.refundNo); if (!cur || cur.status !== 'PENDING_AUDIT') { close(); App.refresh(); App.toast('该售后申请已被处理，请刷新后重试', 'warning'); return; }
+          const cur = App.refund(r.refundNo); if (!cur || !['PENDING_AUDIT', 'WAIT_RETURN'].includes(cur.status)) { close(); App.refresh(); App.toast('该售后申请已被处理，请刷新后重试', 'warning'); return; }
+          if (cur.refundType === 'RETURN_REFUND') {
+            if (cur.status === 'PENDING_AUDIT') { agreeReturn(); return; }
+            if (cur.status !== 'WAIT_RETURN') { close(); App.refresh(); App.toast('该售后申请当前状态不可确认收货退款', 'warning'); return; }
+            if (!cur.returnLogistics || !cur.returnLogistics.trackingNo) { App.toast('买家尚未填写退货物流信息，暂不可确认收到退货并完成退款', 'warning', 3000); return; }
+          }
           const ord = App.order(cur.orderNo); const acc = App.accountBy(ord.supplierId, ord.buyerId);
           if (cur.stage === 'POST_CONFIRM') {
             if (!ord.arBillNo) { App.toast('信用账单正在生成中，请稍后刷新重试', 'error', 3000); return; }
@@ -537,8 +556,12 @@
             App.toast(fullClose ? `已同意全额退款：订单已关闭并释放全部剩余信用额度 ${money(actualRelease)}，终止自动收货，不生账单不计佣金；不自动回补库存` : `已同意退款：释放信用额度 ${money(actualRelease)}；订单保持待收货并恢复自动收货计时，不自动回补库存，确认收货时按行净额重算佣金`, 'success', 4200);
           }
         }
-        q('#m05-reject-btn').addEventListener('click', doReject);
-        q('#m05-approve-btn').addEventListener('click', doApprove);
+        const rejBtn = q('#m05-reject-btn'); if (rejBtn) rejBtn.addEventListener('click', doReject);
+        q('#m05-approve-btn').addEventListener('click', () => {
+          const cur = App.refund(r.refundNo);
+          if (cur && cur.status === 'PENDING_AUDIT' && cur.refundType === 'RETURN_REFUND') agreeReturn();
+          else doApprove();
+        });
       }
     });
   };
@@ -1393,7 +1416,7 @@
     });
   };
 
-  App.modals.refundDetail = function ({ refundNo }) {
+  App.modals.refundDetail = function ({ refundNo, viewer }) {
     const r = App.refund(refundNo); if (!r) return;
     const o = App.order(r.orderNo) || {}; const b = r.stage === 'POST_CONFIRM' && o.arBillNo ? App.bill(o.arBillNo) : null;
     const body = `<div class="afs-detail-grid mb-12">
@@ -1401,15 +1424,49 @@
         <div><div class="ad-k">分销商</div><div class="ad-v">${esc(App.buyerDisplayName(r.buyerId))}</div></div><div><div class="ad-k">供应商</div><div class="ad-v">${esc(App.supplierName(r.supplierId))}</div></div>
         <div><div class="ad-k">归属阶段 / 售后类型</div><div class="ad-v">${r.stage === 'PRE_CONFIRM' ? '收货前' : '收货后'} · ${r.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}</div></div><div><div class="ad-k">状态</div><div class="ad-v">${refundStatusLabel(r.status)}</div></div>
         <div><div class="ad-k">申请时间</div><div class="ad-v">${esc(r.applyTime)}</div></div><div><div class="ad-k">审核时间</div><div class="ad-v">${esc(r.auditTime || '—')}</div></div>
+        ${r.refundType === 'RETURN_REFUND' ? `<div style="grid-column:1/-1;"><div class="ad-k">退货物流信息</div><div class="ad-v">${r.returnLogistics ? `${esc(r.returnLogistics.company || '—')} · 单号 ${esc(r.returnLogistics.trackingNo || '—')} · 寄回时间 ${esc(r.returnLogistics.shippedAt || '—')}` : (r.status === 'WAIT_RETURN' ? '买家尚未填写退货物流信息' : '—')}</div></div>` : ''}
         <div><div class="ad-k">退款金额</div><div class="ad-v">商品 ${money(r.goodsRefundAmount)} + 退运费 ${money(r.freightRefundAmount || 0)} = <b class="text-orange">${money(r.refundTotalAmount)}</b></div></div>
         <div><div class="ad-k">信用释放 / 溢收待退</div><div class="ad-v">释放信用 <b class="text-green">${money(r.creditReleaseAmount || 0)}</b> · 溢收待退 <b class="${(r.overflowDelta || 0) > 0 ? 'text-red' : ''}">${money(r.overflowDelta || 0)}</b>${b ? `（账单 ${b.billNo}，未还 ${money(b.unpaidAmount)}）` : ''}</div></div>
         <div style="grid-column:1/-1;"><div class="ad-k">申请原因</div><div class="ad-v">${esc(r.reason || '—')}</div></div>
         <div style="grid-column:1/-1;"><div class="ad-k">凭证图片（${r.evidenceCount || 0} 张）</div><div class="afs-image-row">${Array.from({ length: Math.min(3, r.evidenceCount || 0) }).map((_, i) => `<span class="afs-evidence">凭证图 ${i + 1}</span>`).join('') || '<span class="muted text-sm">未上传凭证</span>'}</div></div>
-        <div style="grid-column:1/-1;"><div class="ad-k">审核意见</div><div class="ad-v">${esc(r.auditRemark || '—')}</div></div>
+        <div style="grid-column:1/-1;"><div class="ad-k">${r.status === 'REJECTED' ? '驳回原因' : (r.status === 'BUYER_CANCELLED' ? '撤销说明' : '审核意见')}</div><div class="ad-v">${esc(r.auditRemark || '—')}</div></div>
         ${r.stage === 'PRE_CONFIRM' && o.orderNo ? `<div style="grid-column:1/-1;"><div class="ad-k">客服介入状态（订单）</div><div class="ad-v">${o.autoConfirmFrozenByCS ? tag('客服已介入冻结自动收货', 'warning') + ` 自动收货截止 ${esc(o.autoConfirmDeadline)}` : '未冻结自动收货' + (o.autoConfirmDeadline ? ` · 自动收货截止 ${esc(o.autoConfirmDeadline)}（每日 00:15 扫描）` : '')}</div></div>` : ''}
       </div>
       <div class="info-box">${icon('info', 'icon-sm')} 收货前售后退款不自动回补库存；收货后售后退款仅在确认收货后 15 天售后期内可申请，先冲减账单再释放信用（以账单未还余额为上限），超出部分记入溢收待退并线下退还买家。</div>`;
-    App.openModal({ title: '信用售后详情', subtitle: r.refundNo, size: 'lg', body, footer: `<button class="btn btn-primary" data-close-btn>关闭</button>`, mount(ov, close) { ov.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close); } });
+    const canCancel = viewer === 'buyer' && ['PENDING_AUDIT', 'WAIT_RETURN'].includes(r.status);
+    const canFillReturn = viewer === 'buyer' && r.status === 'WAIT_RETURN' && r.refundType === 'RETURN_REFUND';
+    const footer = `${canFillReturn ? `<button class="btn" id="rd-return">${r.returnLogistics ? '修改退货单号' : '填写退货单号'}</button>` : ''}${canCancel ? `<button class="btn btn-danger-plain" id="rd-cancel">撤销申请</button>` : ''}<button class="btn btn-primary" data-close-btn>关闭</button>`;
+    App.openModal({ title: '信用售后详情', subtitle: r.refundNo, size: 'lg', body, footer, mount(ov, close) {
+      ov.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close);
+      const rgCancel = ov.querySelector('#rd-cancel'); if (rgCancel) rgCancel.addEventListener('click', () => { close(); App.actions['p08-refund-cancel']({ refund: r.refundNo }); });
+      const rgReturn = ov.querySelector('#rd-return'); if (rgReturn) rgReturn.addEventListener('click', () => { close(); App.modals.returnLogistics({ refundNo: r.refundNo }); });
+    } });
+  };
+  App.modals.returnLogistics = function ({ refundNo }) {
+    const r = App.refund(refundNo); if (!r) return;
+    if (r.refundType !== 'RETURN_REFUND' || r.status !== 'WAIT_RETURN') { App.toast('当前售后单无需填写退货物流信息', 'info', 2400); return; }
+    const lg = r.returnLogistics || {};
+    const companies = ['顺丰速运', '京东物流', '中通快递', '德邦物流'];
+    const body = `<div class="info-box mb-12">售后单 <b>${r.refundNo}</b> · 订单 <b>${r.orderNo}</b> · 退款金额 <b>${money(r.refundTotalAmount)}</b><br>请填写退货物流信息，供应商确认收到退货后将完成退款。</div>
+      <div class="form-item"><label class="form-label"><span class="req">*</span>退货物流公司</label><select class="select" id="rl-company">${companies.map(c => `<option value="${c}" ${lg.company === c ? 'selected' : ''}>${c}</option>`).join('')}</select></div>
+      <div class="form-item"><label class="form-label"><span class="req">*</span>退货物流单号</label><input class="input" id="rl-no" maxlength="32" placeholder="请输入退货物流单号（6~32 位字母/数字）" value="${esc(lg.trackingNo || '')}"><div class="form-error hidden" id="rl-err"></div></div>`;
+    App.openModal({ title: r.returnLogistics ? '修改退货物流信息' : '填写退货物流信息', subtitle: r.refundNo, size: 'sm', body,
+      footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-primary" id="rl-save">${icon('check', 'icon-sm')}保存退货单号</button>`,
+      closeOnDim: false,
+      mount(overlay, close) {
+        const q = s => overlay.querySelector(s);
+        overlay.querySelectorAll('[data-close-btn]').forEach(b => b.onclick = close);
+        const noEl = q('#rl-no');
+        noEl.addEventListener('input', () => { noEl.value = noEl.value.replace(/[^A-Za-z0-9-]/g, '').toUpperCase(); setErr(q, 'rl-err', '#rl-no', ''); });
+        q('#rl-save').onclick = () => {
+          const no = noEl.value.trim();
+          if (!/^[A-Za-z0-9-]{6,32}$/.test(no)) { setErr(q, 'rl-err', '#rl-no', '请输入 6~32 位字母、数字或短横线的退货物流单号'); return; }
+          const cur = App.refund(r.refundNo); if (!cur || cur.status !== 'WAIT_RETURN' || cur.refundType !== 'RETURN_REFUND') { close(); App.refresh(); App.toast('该售后申请状态已变更，请刷新后重试', 'warning', 2600); return; }
+          cur.returnLogistics = { company: q('#rl-company').value, trackingNo: no, shippedAt: App.simNow() };
+          close(); App.refresh();
+          App.toast('退货物流信息已保存，请等待供应商确认收货并完成退款', 'success', 3400);
+        };
+      } });
   };
   const PAY_LABEL_MINI = { WAIT_SHIP: '待发货', WAIT_RECEIVE: '待收货', COMPLETED: '已完成', CANCELLED: '已取消', WAIT_PAY: '待付款' };
   function refundStatusLabel(s) { return { PENDING_AUDIT: '待供应商审核', WAIT_RETURN: '待买家寄回', APPROVED: '已同意退款', REJECTED: '已驳回', BUYER_CANCELLED: '买家已撤销' }[s] || s; }

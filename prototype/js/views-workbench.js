@@ -391,7 +391,7 @@
   };
   App.actions['p05-aftersale'] = (d) => {
     const r = pendingRefundOf(d.order);
-    if (!r) { App.toast('该订单暂无待审核的售后申请', 'info', 2200); return; }
+    if (!r) { App.toast('该订单暂无待处理的售后申请', 'info', 2200); return; }
     App.modals.m05({ refundNo: r.refundNo });
   };
   App.actions['p05-tt-action'] = (d) => App.toast(`「${d.text}」仅适用于旧 T/T 外贸订单，信用订单不支持该操作`, 'info', 3000);

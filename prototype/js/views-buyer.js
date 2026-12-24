@@ -33,6 +33,26 @@
     return true;
   };
 
+  App.cancelBuyerRefund = function (refundNo) {
+    const r = App.refund(refundNo); if (!r) return false;
+    if (!['PENDING_AUDIT', 'WAIT_RETURN'].includes(r.status)) { App.toast('该售后申请已处理，无法撤销', 'info', 2400); App.refresh(); return false; }
+    const o = App.order(r.orderNo);
+    r.status = 'BUYER_CANCELLED'; r.auditTime = App.simNow(); r.cancelTime = App.simNow();
+    r.auditRemark = '买家主动撤销售后申请';
+    let extended = false;
+    if (r.stage === 'PRE_CONFIRM' && o && o.status === 'WAIT_RECEIVE') {
+      const dl = dateOnly(o.autoConfirmDeadline); const minDl = addDays(today(), 2);
+      if (dl < minDl && (o.autoConfirmDelayCount || 0) < 2) {
+        o.autoConfirmDeadline = minDl + ' ' + App.simNow().slice(11);
+        o.autoConfirmDelayCount = (o.autoConfirmDelayCount || 0) + 1;
+        extended = true;
+      }
+    }
+    App.refresh();
+    App.toast(extended ? `已撤销售后申请；自动确认收货已顺延至 ${o.autoConfirmDeadline}（补足至少 48 小时）` : '已撤销售后申请；信用额度、账单余额与商品可售数量均不变，订单恢复自动收货计时', 'success', 3400);
+    return true;
+  };
+
   App.confirmOrderReceipt = function (orderNo, source) {
     const o = App.order(orderNo); if (!o) return false;
     const pend = DB.REFUNDS.find(r => r.orderNo === orderNo && ['PENDING_AUDIT', 'WAIT_RETURN'].includes(r.status));
@@ -103,6 +123,18 @@
     return true;
   }
   function buyerPendingRefund(orderNo) { return DB.REFUNDS.find(r => r.orderNo === orderNo && ['PENDING_AUDIT', 'WAIT_RETURN'].includes(r.status)); }
+  function buyerLatestRefund(orderNo) { return DB.REFUNDS.filter(r => r.orderNo === orderNo).slice().sort((a, b) => String(b.applyTime).localeCompare(String(a.applyTime)))[0]; }
+  function buyerRefundActionsHtml(o, detail) {
+    if (o.payType !== 'CREDIT') return '';
+    const r = buyerLatestRefund(o.orderNo); if (!r) return '';
+    const mk = (action, label, danger) => detail
+      ? `<button class="btn btn-sm ${danger ? 'btn-danger-plain' : ''}" data-action="${action}" data-refund="${r.refundNo}">${label}</button>`
+      : `<button class="link-btn${danger ? ' danger' : ''}" data-action="${action}" data-refund="${r.refundNo}">${label}</button>`;
+    let html = mk('p08-refund-detail', '售后进度', false);
+    if (r.status === 'WAIT_RETURN' && r.refundType === 'RETURN_REFUND') html += mk('p08-return-logistics', r.returnLogistics ? '修改退货单号' : '填写退货单号', false);
+    if (['PENDING_AUDIT', 'WAIT_RETURN'].includes(r.status)) html += mk('p08-refund-cancel', '撤销售后', true);
+    return html;
+  }
   function afterSaleExpired(o) { return o.status === 'COMPLETED' && dateOnly(o.afterSaleDeadline) < today(); }
   function filteredBuyerOrders() {
     const f = App.ui.p08;
@@ -128,6 +160,8 @@
     }
     const pending = buyerPendingRefund(o.orderNo);
     const ops = [detail];
+    const refundOps = buyerRefundActionsHtml(o, false);
+    if (refundOps) ops.push(refundOps);
     if (o.status === 'WAIT_SHIP') {
       ops.push(`<button class="link-btn danger" data-action="p08-cancel" data-order="${o.orderNo}">取消订单</button>`);
     } else if (o.status === 'WAIT_RECEIVE') {
@@ -242,6 +276,19 @@
     if (o.status === 'COMPLETED' && !o.arBillNo) { App.toast('信用账单正在生成中，请稍后刷新重试', 'warning', 3000); return; }
     if (o.payType !== 'CREDIT') { App.toast('旧 T/T 外贸订单售后服务请与供应商线下协商', 'info'); return; }
     App.modals.m08({ orderNo: o.orderNo });
+  };
+  App.actions['p08-refund-detail'] = (d) => App.modals.refundDetail({ refundNo: d.refund, viewer: 'buyer' });
+  App.actions['p08-return-logistics'] = (d) => App.modals.returnLogistics({ refundNo: d.refund });
+  App.actions['p08-refund-cancel'] = (d) => {
+    const r = App.refund(d.refund); if (!r) return;
+    if (!['PENDING_AUDIT', 'WAIT_RETURN'].includes(r.status)) { App.toast('该售后申请已处理，无法撤销', 'info', 2400); return; }
+    const o = App.order(r.orderNo);
+    const extNote = r.stage === 'PRE_CONFIRM' && o && o.status === 'WAIT_RECEIVE' ? '；若当前距自动确认收货不足 48 小时，将补足至少 48 小时收货窗口' : '';
+    App.confirmModal({
+      title: '撤销售后申请', type: 'warning', okText: '确认撤销', cancelText: '再想想',
+      body: `确认撤销售后申请 <b>${r.refundNo}</b> 吗？<br>撤销后将结束本次售后流程，信用额度、账单余额与商品可售数量均不变${extNote}。`,
+      onOk() { App.cancelBuyerRefund(r.refundNo); }
+    });
   };
   App.actions['p08-repay'] = (d) => {
     const o = App.order(d.order); if (!o) return;
@@ -773,6 +820,7 @@
         else afterSaleBtn = `<button class="btn btn-sm" data-action="p08-aftersale" data-order="${o.orderNo}">申请售后</button>`;
         actionsHtml = payBillBtn + afterSaleBtn;
       }
+      if (isCredit) actionsHtml += buyerRefundActionsHtml(o, true);
     }
     const statusTag = tag(PAY_LABEL[o.status] || o.status, o.status === 'COMPLETED' ? 'success' : o.status === 'CANCELLED' ? 'info' : o.status === 'WAIT_PAY' ? 'warning' : 'primary');
     const content = `<div class="wb-card">
