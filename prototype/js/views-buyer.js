@@ -98,7 +98,7 @@
     (o.goods || []).forEach((g, idx) => {
       const base = round2(g.payAmount - (g.preConfirmRefundAmount || 0));
       if (base <= 0) return;
-      const exist = DB.COMMISSION_DETAILS.some(d => d.itemType === 'CHARGE' && d.sourceDocNo === o.orderNo && d.billingMonth === month && d.orderNo === o.orderNo && Number(d.baseAmount) === base);
+      const exist = DB.COMMISSION_DETAILS.some(d => d.itemType === 'CHARGE' && d.sourceDocNo === o.orderNo && d.billingMonth === month && d.orderNo === o.orderNo && d.sourceLineId === App.orderLineId(idx));
       if (exist) return;
       DB.COMMISSION_DETAILS.unshift({ detailNo: App.genNo('CDT'), supplierId: o.supplierId, billingMonth: month, itemType: 'CHARGE', sourceDocNo: o.orderNo, sourceLineId: App.orderLineId(idx), orderNo: o.orderNo, baseAmount: base, commissionRate: o.commissionRateSnapshot, commissionAmount: round2(base * o.commissionRateSnapshot / 100), billBindStatus: 'UNBILLED', commissionBillNo: '', createdAt: App.simNow(), desc: `${g.name} ×${g.qty}` });
     });
