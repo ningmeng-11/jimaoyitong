@@ -14,7 +14,6 @@
   function frozenSuppliersAll() { return Object.values(DB.SUPPLIERS).filter(isComFrozen); }
   function activeExtBillsAll() { return App.commissionBillsWithActiveExtension(); }
   function adminHead(title, desc, actionsHtml) { return App.admPageHead(title, desc, actionsHtml || ''); }
-  function readonlyTag(text) { return `<span class="adm-readonly-note">${icon('lock', 'icon-sm')}${text || '只读视图'}</span>`; }
   function exportBtn(action, extra = '') { return `<button class="btn btn-primary btn-sm" data-action="${action}" ${extra}>${icon('download', 'icon-sm')}导出</button>`; }
 
   /* ============================================================
@@ -46,7 +45,7 @@
       <div class="adm-stat"><div class="as-label">授信账户数</div><div class="as-value">${all.length}<span style="font-size:12px;font-weight:500;color:#8C99A8;"> 户</span></div><div class="as-sub">覆盖 ${new Set(all.map(a => a.supplierId)).size} 家供应商 · 按店隔离</div></div>
       <div class="adm-stat"><div class="as-label">全平台授信总额度</div><div class="as-value">${money(totalLimit)}</div><div class="as-sub">已开启授信账户总额度合计</div></div>
       <div class="adm-stat"><div class="as-label">全平台已用额度</div><div class="as-value blue">${money(totalUsed)}</div><div class="as-sub">下单占用 − 合法出口释放</div></div>
-      <div class="adm-stat"><div class="as-label">全平台可用额度</div><div class="as-value">${money(totalAvail)}</div><div class="as-sub">Σ MAX(0, 总额度 − 已用额度)</div></div>
+      <div class="adm-stat"><div class="as-label">全平台可用额度</div><div class="as-value">${money(totalAvail)}</div><div class="as-sub">总额度减去已用额度，最低为 0</div></div>
       <div class="adm-stat"><div class="as-label">逾期冻结 / 超额账户</div><div class="as-value red">${overdueAcc.length} <span style="font-size:12px;font-weight:500;color:#C56A6A;">/ ${overAcc.length} 户超额</span></div><div class="as-sub">逾期冻结仅影响归属门店信用下单</div></div>
     </div>`;
     const trs = rows.map(a => {
@@ -54,7 +53,7 @@
       const over = App.overAmountOf(a); const av = App.availableOf(a);
       const odCount = DB.BILLS.filter(b => b.supplierId === a.supplierId && b.buyerId === a.buyerId && b.isOverdue && b.unpaidAmount > 0).length;
       return `<tr>
-        <td><div class="supplier-name">${esc(sup.name)}</div><div class="sub-line">store[commission_rate] = ${rateText(sup.commissionRate)}</div></td>
+        <td><div class="supplier-name">${esc(sup.name)}</div><div class="sub-line">平台服务费 ${rateText(sup.commissionRate)}</div></td>
         <td><div class="supplier-name" style="font-weight:500;">${esc(a.displayName)}</div><div class="sub-line">${esc(a.username)} / ${esc(a.phone)}</div></td>
         <td>${esc(a.level)}<div class="sub-line">${a.discount < 1 ? (a.discount * 10) + ' 折' : '无折扣'}</div></td>
         <td>${tag(st.label, st.tagType, `title="${esc(st.reasons.join('；') || '授信正常')}"`)}</td>
@@ -69,7 +68,7 @@
     }).join('');
     const supOpts = `<option value="all" ${f.accSupplier === 'all' ? 'selected' : ''}>全部供应商</option>` + Object.values(DB.SUPPLIERS).map(s => `<option value="${s.id}" ${f.accSupplier === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
     const page = `${App.admCrumb(['财务结算', '信用监控（只读）', '分销商授信监控'])}
-      ${adminHead('分销商授信监控', '全平台供应商独立授信规模、已用额度与逾期冻结监控。平台端仅只读查询与导出，<b>不提供调额、冻结、解绑等代改操作</b>，亦不与「用户管理 → 分销商管理」的「是否锁定」开关混用。', readonlyTag('纯只读 · 平台不代改授信'))}
+      ${adminHead('分销商授信监控', '全平台供应商独立授信规模、已用额度与逾期冻结监控。')}
       ${strip}
       <div class="adm-card">
         <div class="adm-filter-bar">
@@ -80,12 +79,12 @@
           <div class="filter-item"><button class="btn btn-primary btn-sm" data-action="p11-acc-search">${icon('search', 'icon-sm')}搜索</button><button class="btn btn-sm" data-action="p11-acc-reset">重置</button></div>
           <div style="margin-left:auto;">${exportBtn('p11-acc-export')}</div>
         </div>
-        <div class="adm-toolbar"><div class="at-left"><span class="at-hint">${icon('info', 'icon-sm')}共 ${rows.length} 个授信账户 · 供应商独立授信、坏账自担；A 店逾期冻结绝不影响 B 店额度与在线支付</span></div><div class="at-right">${readonlyTag('无编辑 / 无调额 / 无冻结按钮')}</div></div>
+        <div class="adm-toolbar"><div class="at-left"><span class="at-hint">${icon('info', 'icon-sm')}共 ${rows.length} 个授信账户</span></div></div>
         <div class="table-wrap"><table class="el-table compact adm-table">
           <thead><tr><th>供应商</th><th>分销商</th><th>等级</th><th>授信状态</th><th class="num">授信总额度</th><th class="num">已用额度</th><th class="num">可用额度</th><th>账期</th><th class="center">逾期账单</th><th>最近更新</th><th>操作</th></tr></thead>
           <tbody>${trs || `<tr><td colspan="11">${emptyState('暂无符合条件的授信账户')}</td></tr>`}</tbody>
         </table></div>
-        <div class="list-footer"><span>数据口径：availableCredit = MAX(0, creditLimit − usedCredit)；授信总额度仅统计已开启授信账户</span><span>平台财务 / 运营仅可查看流水（D01 只读态）与导出</span></div>
+        <div class="list-footer"><span>共 ${rows.length} 条</span><span>数据更新时间：${App.simNow()}</span></div>
       </div>`;
     return App.admShell('finance', 'creditAccounts', page);
   };
@@ -127,7 +126,7 @@
     const odCount = all.filter(b => b.isOverdue && b.unpaidAmount > 0).length;
     const overflowCount = all.filter(b => b.overflowAmount > 0).length;
     const strip = `<div class="adm-stat-strip">
-      <div class="adm-stat"><div class="as-label">应收账单总数</div><div class="as-value">${all.length}<span style="font-size:12px;font-weight:500;color:#8C99A8;"> 张</span></div><div class="as-sub">确认收货逐单生成 · 按 orderNo 幂等</div></div>
+      <div class="adm-stat"><div class="as-label">应收账单总数</div><div class="as-value">${all.length}<span style="font-size:12px;font-weight:500;color:#8C99A8;"> 张</span></div><div class="as-sub">确认收货后逐单生成</div></div>
       <div class="adm-stat"><div class="as-label">应收未结清总额</div><div class="as-value blue">${money(totalUnpaid)}</div><div class="as-sub">全部未结清账单当前未还余额</div></div>
       <div class="adm-stat"><div class="as-label">已逾期总额</div><div class="as-value red">${money(totalOverdue)}</div><div class="as-sub">${odCount} 张账单逾期 · 仅冻结归属门店</div></div>
       <div class="adm-stat"><div class="as-label">本月已核销回款</div><div class="as-value">${money(round2(all.reduce((s, b) => s + (b.records || []).filter(r => String(r.receiveDate || '').startsWith('2027-02')).reduce((ss, r) => ss + r.amount, 0), 0)))}</div><div class="as-sub">全平台供应商审核核销入账</div></div>
@@ -153,7 +152,7 @@
     }).join('');
     const supOpts = `<option value="all" ${f.billSupplier === 'all' ? 'selected' : ''}>全部供应商</option>` + Object.values(DB.SUPPLIERS).map(s => `<option value="${s.id}" ${f.billSupplier === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
     const page = `${App.admCrumb(['财务结算', '信用监控（只读）', '信用应收账单监控'])}
-      ${adminHead('信用应收账单监控', '全平台信用应收账单规模、逾期率与异常核销纠纷排查。平台端仅只读查询与导出，<b>严禁代供应商审核凭证或核销货款</b>；异常核销请线下联系归属供应商处理。', readonlyTag('纯只读 · 无核销入口'))}
+      ${adminHead('信用应收账单监控', '全平台信用应收账单规模、逾期情况与异常核销排查。')}
       ${strip}
       <div class="adm-card">
         <div class="adm-filter-bar">
@@ -165,13 +164,13 @@
           <div class="filter-item"><button class="btn btn-primary btn-sm" data-action="p11-bill-search">${icon('search', 'icon-sm')}搜索</button><button class="btn btn-sm" data-action="p11-bill-reset">重置</button></div>
           <div style="margin-left:auto;">${exportBtn('p11-bill-export')}</div>
         </div>
-        <div class="adm-toolbar"><div class="at-left"><span class="at-hint">${icon('info', 'icon-sm')}共 ${rows.length} 张账单 · 逾期判定以资金核销入账为准，待审核凭证不豁免逾期冻结；核销流水只插不改</span></div><div class="at-right">${readonlyTag('平台不代核销 · 无审核 / 无核销按钮')}</div></div>
+        <div class="adm-toolbar"><div class="at-left"><span class="at-hint">${icon('info', 'icon-sm')}共 ${rows.length} 张账单</span></div></div>
         <div class="table-wrap"><table class="el-table compact adm-table adm-bill-monitor-table">
           <colgroup><col style="width:118px"><col style="width:104px"><col style="width:116px"><col style="width:76px"><col style="width:74px"><col style="width:76px"><col style="width:70px"><col style="width:82px"><col style="width:74px"><col style="width:96px"><col style="width:64px"><col style="width:68px"></colgroup>
           <thead><tr><th>账单号 / 关联订单</th><th>供应商</th><th>分销商 / 确权时间</th><th class="num">初始应收</th><th class="num">售后扣减</th><th class="num">当前应付</th><th class="num">已核销</th><th class="num">未还余额</th><th class="num">溢收待退</th><th>到期日 / 逾期状态</th><th>账单状态</th><th>操作</th></tr></thead>
           <tbody>${trs || `<tr><td colspan="12">${emptyState('暂无符合条件的应收账单')}</td></tr>`}</tbody>
         </table></div>
-        <div class="list-footer"><span>应收未结清总额 = Σ 未还余额；已逾期总额 = Σ 逾期账单未还余额</span><span>数据更新时间：${App.simNow()}</span></div>
+        <div class="list-footer"><span>共 ${rows.length} 条</span><span>数据更新时间：${App.simNow()}</span></div>
       </div>`;
     return App.admShell('finance', 'creditBills', page);
   };
@@ -206,7 +205,7 @@
     });
   }
   function p12Head(title, desc) {
-    return App.admCrumb(['财务结算', '平台月结佣金', title]) + adminHead(title, desc, readonlyTag('按账期月出账 · 只插不改'));
+    return App.admCrumb(['财务结算', '平台月结佣金', title]) + adminHead(title, desc);
   }
   App.views.adminCommissionBills = function () {
     const f = App.ui.p12; const tab = f.tab || 'bills';
@@ -215,7 +214,7 @@
       <button class="adm-tab ${tab === 'bills' ? 'active' : ''}" data-action="p12-tab" data-tab="bills">月结佣金账单列表</button>
       <button class="adm-tab ${tab === 'vouchers' ? 'active' : ''}" data-action="p12-tab" data-tab="vouchers">供应商缴费凭证审核<span class="tb-count">（待审 ${pendingV}）</span></button>
       <button class="adm-tab ${tab === 'pool' ? 'active' : ''}" data-action="p12-tab" data-tab="pool">佣金明细流水池</button>
-    </div><span class="at-hint text-sm muted">${icon('lock', 'icon-sm')} 佣金明细、核销流水与风控日志均 Append-Only，不支持编辑或删除</span></div>`;
+    </div><span class="at-hint text-sm muted">${icon('lock', 'icon-sm')} 佣金明细、核销流水与风控日志生成后不可修改或删除</span></div>`;
     let body = '';
     if (tab === 'bills') {
       const rows = filteredCommissionBills();
@@ -260,7 +259,7 @@
       const supOpts = `<option value="all" ${f.billSupplier === 'all' ? 'selected' : ''}>全部供应商</option>` + Object.values(DB.SUPPLIERS).map(s => `<option value="${s.id}" ${f.billSupplier === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
       const monthOpts = ['all', '2026-12', '2027-01', '2027-02'].map(m => `<option value="${m}" ${f.billMonth === m ? 'selected' : ''}>${m === 'all' ? '全部账期' : m}</option>`).join('');
       const statusOpts = [['all', '全部状态'], ['overdue', '已逾期'], ['extended', '已展期'], ['unpaid', '未缴'], ['partial', '部分已缴'], ['paid', '已结清'], ['no_pay', '无需缴费']].map(([v, l]) => `<option value="${v}" ${f.billStatus === v ? 'selected' : ''}>${l}</option>`).join('');
-      body = `<div class="adm-risk-strip">${icon('info', 'icon-sm')}<div><b>风控机制说明：</b>每月 16 日 00:05 首次执行、每日 00:05 幂等补扫，逾期未结清自动冻结店铺「信用收单」与「个人中心 → 我的钱包」整体提现权限（结清或特批展期后解冻）——该机制为<b>系统常驻默认，不提供全局风控处罚开关</b>。${App.state.demo.adminRole === 'finance' ? '<b class="text-red">当前角色「平台财务」仅显示核销操作，特批展期按钮已按 RBAC 权限隐藏。</b>' : '<b>当前角色「财务主管 / 超管」可对逾期账单执行解除冻结（特批展期）。</b>'}</div></div>
+      body = `<div class="adm-risk-strip">${icon('info', 'icon-sm')}<div><b>风控说明：</b>逾期未结清将自动冻结店铺「信用收单」与钱包提现，结清或特批展期后解冻。${App.state.demo.adminRole === 'finance' ? '<b class="text-red">当前角色「平台财务」仅显示核销操作，特批展期按钮已隐藏。</b>' : '<b>当前角色「财务主管 / 超管」可对逾期账单执行解除冻结（特批展期）。</b>'}</div></div>
         <div class="adm-filter-bar">
           <div class="filter-item"><label>供应商：</label><select class="select" id="p12-billSupplier" data-change="p12-bill-filter">${supOpts}</select></div>
           <div class="filter-item"><label>账期月份：</label><select class="select" id="p12-billMonth" data-change="p12-bill-filter">${monthOpts}</select></div>
@@ -277,7 +276,7 @@
           <thead><tr><th class="center" style="width:34px;"></th><th>佣金账单号 / 出账日</th><th>供应商</th><th>账期月份</th><th class="num">正向计提</th><th class="num">退佣冲减</th><th class="num">上月结转</th><th class="num">本月应付</th><th class="num">已核销</th><th class="num">未缴余额</th><th>出账日 / 截止日</th><th>状态 / 风控</th><th>操作</th></tr></thead>
           <tbody>${trs || `<tr><td colspan="13">${emptyState('暂无符合条件的月结佣金账单')}</td></tr>`}</tbody>
         </table></div>
-        <div class="list-footer"><span>共 ${rows.length} 张月结佣金账单 · 本月应付 = MAX(0, 正向计提 − 退佣冲减 + 上月结转)；净额 ≤ 0 自动置「无需缴费」并结转下月</span><span>缴费截止日 = 次月 15 日；展期截止日须满足 MAX(TODAY(), dueDate) &lt; extendDeadline ≤ TODAY()+30 天</span></div>`;
+        <div class="list-footer"><span>共 ${rows.length} 条</span><span>数据更新时间：${App.simNow()}</span></div>`;
     } else if (tab === 'vouchers') {
       const rows = DB.COMMISSION_VOUCHERS.filter(v => f.voucherStatus === 'all' || v.auditStatus === f.voucherStatus).slice().sort((a, b) => (a.auditStatus === 'PENDING_AUDIT' ? -1 : 1) - (b.auditStatus === 'PENDING_AUDIT' ? -1 : 1));
       const metaMap = { PENDING_AUDIT: ['待审核', 'primary'], APPROVED: ['已通过', 'success'], REJECTED: ['已驳回', 'danger'], CLOSED_BY_MANUAL_VERIFY: ['已由主动核销关闭', 'info'] };
@@ -304,13 +303,13 @@
       }).join('');
       body = `<div class="adm-filter-bar">
           <div class="filter-item"><label>凭证状态：</label><select class="select" id="p12-voucherStatus" data-change="p12-voucher-filter"><option value="all" ${f.voucherStatus === 'all' ? 'selected' : ''}>全部</option><option value="PENDING_AUDIT" ${f.voucherStatus === 'PENDING_AUDIT' ? 'selected' : ''}>待审核</option><option value="APPROVED" ${f.voucherStatus === 'APPROVED' ? 'selected' : ''}>已通过</option><option value="REJECTED" ${f.voucherStatus === 'REJECTED' ? 'selected' : ''}>已驳回</option><option value="CLOSED_BY_MANUAL_VERIFY" ${f.voucherStatus === 'CLOSED_BY_MANUAL_VERIFY' ? 'selected' : ''}>已由主动核销关闭</option></select></div>
-          <div class="filter-item"><span class="at-hint">${icon('info', 'icon-sm')}审核弹窗默认带出供应商 payDate 作为收款日期，可微调；合并多月改额、单行 0.00、差异必填说明</span></div>
+          <div class="filter-item"><span class="at-hint">${icon('info', 'icon-sm')}审核弹窗默认带出供应商打款日期作为收款日期，可微调；支持合并多月改额、单行改为 0.00、差异必填说明</span></div>
         </div>
         <div class="table-wrap"><table class="el-table compact adm-table">
           <thead><tr><th>缴费凭证号</th><th>供应商</th><th class="center">合并账单数</th><th class="num">申报金额</th><th class="num">实核金额</th><th>打款日期</th><th>银行流水号</th><th>回单</th><th>状态</th><th>差异说明 / 驳回原因</th><th>操作</th></tr></thead>
           <tbody>${trs || `<tr><td colspan="11">${emptyState('暂无符合条件的佣金缴费凭证')}</td></tr>`}</tbody>
         </table></div>
-        <div class="list-footer"><span>共 ${rows.length} 张缴费凭证 · 当前待审 ${pendingV} 张（待审核回单不视同已缴清，不豁免 16 日 00:05 双冻结）</span><span>收款日期校验：MAX(所选账单出账日) ≤ receiveDate ≤ 今天（${today()}）</span></div>`;
+        <div class="list-footer"><span>共 ${rows.length} 条</span><span>数据更新时间：${App.simNow()}</span></div>`;
     } else {
       const details = DB.COMMISSION_DETAILS.filter(d => {
         if (f.poolMonth !== 'all' && d.billingMonth !== f.poolMonth) return false;
@@ -319,28 +318,28 @@
         if (f.poolDoc && !`${d.sourceDocNo} ${d.orderNo} ${d.detailNo}`.toLowerCase().includes(f.poolDoc.trim().toLowerCase())) return false;
         return true;
       }).slice().sort((a, b) => String(b.billingMonth).localeCompare(String(a.billingMonth)) || String(b.createdAt).localeCompare(String(a.createdAt)));
-      const typeMeta = { CHARGE: ['正向计提', 'CHARGE', 'detail-type-charge'], REFUND_DEDUCT: ['退佣冲减', 'REFUND_DEDUCT', 'detail-type-refund'], CARRY_OVER: ['负数结转', 'CARRY_OVER', 'detail-type-carry'] };
+      const typeMeta = { CHARGE: ['正向计提', 'detail-type-charge'], REFUND_DEDUCT: ['退佣冲减', 'detail-type-refund'], CARRY_OVER: ['上月结转', 'detail-type-carry'] };
       const trs = details.map(d => {
-        const meta = typeMeta[d.itemType] || [d.itemType, d.itemType, 'tag-info'];
-        const [zh, code, cls] = meta;
+        const meta = typeMeta[d.itemType] || [d.itemType, 'tag-info'];
+        const [zh, cls] = meta;
         return `<tr>
           <td><div class="bill-no">${d.detailNo}</div><div class="sub-line">${esc(d.createdAt)}</div></td>
           <td><div class="supplier-name" style="font-weight:500;">${esc(DB.SUPPLIERS[d.supplierId].short)}</div><div class="sub-line">${Number(DB.SUPPLIERS[d.supplierId].commissionRate).toFixed(2)}%</div></td>
           <td class="nowrap"><b>${d.billingMonth}</b>${d.itemType === 'CARRY_OVER' ? '<div class="sub-line">结转下期</div>' : ''}</td>
-          <td><span class="tag ${cls}" style="height:auto;line-height:1.3;padding:2px 6px;white-space:normal;flex-direction:column;align-items:flex-start;gap:0;font-size:11px;">${zh}<span style="font-size:9px;opacity:.8;">${code}</span></span></td>
+          <td><span class="tag ${cls}" style="height:auto;line-height:1.3;padding:2px 6px;white-space:normal;flex-direction:column;align-items:flex-start;gap:0;font-size:11px;">${zh}</span></td>
           <td><div>${esc(d.sourceDocNo)}</div><div class="sub-line" style="white-space:normal;line-height:1.4;">${esc(d.desc || '')}</div></td>
           <td class="nowrap">${esc(d.sourceLineId)}</td>
           <td class="num">${d.baseAmount == null ? '<span class="muted">—</span>' : money(d.baseAmount)}</td>
           <td class="num">${d.commissionRate == null ? '<span class="muted">—</span>' : rateText(d.commissionRate)}</td>
           <td class="num"><b class="${d.commissionAmount < 0 ? 'text-red' : ''}">${App.moneySigned(d.commissionAmount)}</b></td>
-          <td>${d.billBindStatus === 'BILLED' ? tag('已出账 BILLED', 'success') : tag('未出账 UNBILLED', 'warning')}<div class="sub-line">${d.commissionBillNo ? '账单 ' + d.commissionBillNo : '待次月 1 日出账汇总'}</div></td>
+          <td>${d.billBindStatus === 'BILLED' ? tag('已出账', 'success') : tag('未出账', 'warning')}<div class="sub-line">${d.commissionBillNo ? '账单 ' + d.commissionBillNo : '待次月 1 日出账汇总'}</div></td>
         </tr>`;
       }).join('');
       const supOpts = `<option value="all" ${f.poolSupplier === 'all' ? 'selected' : ''}>全部供应商</option>` + Object.values(DB.SUPPLIERS).map(s => `<option value="${s.id}" ${f.poolSupplier === s.id ? 'selected' : ''}>${esc(s.short)} · ${esc(s.name)}</option>`).join('');
-      body = `<div class="adm-risk-strip">${icon('info', 'icon-sm')}<div><b>计提口径：</b><code>baseAmount</code> 为折后行商品实付净额（已计入分销商等级折扣、<b>不含运费</b>），<code>commissionRate</code> 取自下单时固化的 <code>store[commission_rate]</code> 行级快照；确认收货或退款完成时间所属月份已出账时，<code>billingMonth</code> 自动顺延至当前未出账的下月，避免孤儿漏账。</div></div>
+      body = `<div class="adm-risk-strip">${icon('info', 'icon-sm')}<div><b>计提口径：</b>计费基数为折后行商品实付净额（含分销商等级折扣、<b>不含运费</b>）；费率取下单时固化的店铺平台服务费率行级快照，所属月份已出账时自动顺延至下一未出账月。</div></div>
         <div class="adm-filter-bar">
           <div class="filter-item"><label>账期月份：</label><select class="select" id="p12-poolMonth" data-change="p12-pool-filter"><option value="all" ${f.poolMonth === 'all' ? 'selected' : ''}>全部账期</option><option value="2026-12" ${f.poolMonth === '2026-12' ? 'selected' : ''}>2026-12</option><option value="2027-01" ${f.poolMonth === '2027-01' ? 'selected' : ''}>2027-01</option><option value="2027-02" ${f.poolMonth === '2027-02' ? 'selected' : ''}>2027-02</option></select></div>
-          <div class="filter-item"><label>明细类型：</label><select class="select" id="p12-poolType" data-change="p12-pool-filter"><option value="all" ${f.poolType === 'all' ? 'selected' : ''}>全部</option><option value="CHARGE" ${f.poolType === 'CHARGE' ? 'selected' : ''}>CHARGE 正向计提</option><option value="REFUND_DEDUCT" ${f.poolType === 'REFUND_DEDUCT' ? 'selected' : ''}>REFUND_DEDUCT 退佣冲减</option><option value="CARRY_OVER" ${f.poolType === 'CARRY_OVER' ? 'selected' : ''}>CARRY_OVER 负数结转</option></select></div>
+          <div class="filter-item"><label>明细类型：</label><select class="select" id="p12-poolType" data-change="p12-pool-filter"><option value="all" ${f.poolType === 'all' ? 'selected' : ''}>全部</option><option value="CHARGE" ${f.poolType === 'CHARGE' ? 'selected' : ''}>正向计提</option><option value="REFUND_DEDUCT" ${f.poolType === 'REFUND_DEDUCT' ? 'selected' : ''}>退佣冲减</option><option value="CARRY_OVER" ${f.poolType === 'CARRY_OVER' ? 'selected' : ''}>上月结转</option></select></div>
           <div class="filter-item"><label>供应商：</label><select class="select" id="p12-poolSupplier" data-change="p12-pool-filter">${supOpts}</select></div>
           <div class="filter-item"><label>来源单据号：</label><input class="input input-wide" id="p12-poolDoc" placeholder="订单号 / 退款单号 / 账单号" value="${esc(f.poolDoc)}" data-enter="p12-pool-search"></div>
           <div class="filter-item"><button class="btn btn-primary btn-sm" data-action="p12-pool-search">${icon('search', 'icon-sm')}搜索</button><button class="btn btn-sm" data-action="p12-pool-reset">重置</button></div>
@@ -348,12 +347,12 @@
         </div>
         <div class="table-wrap"><table class="el-table compact adm-table adm-pool-table">
           <colgroup><col style="width:132px"><col style="width:78px"><col style="width:66px"><col style="width:112px"><col><col style="width:66px"><col style="width:94px"><col style="width:76px"><col style="width:90px"><col style="width:136px"></colgroup>
-          <thead><tr><th>明细编号 / 时间</th><th>供应商</th><th>归属账期月</th><th>明细类型</th><th>来源单据号 / 说明</th><th>订单行ID</th><th class="num">折后行实付额/计费基数</th><th class="num">固化佣金比例</th><th class="num">佣金变动金额</th><th>出账状态 / 关联账单号</th></tr></thead>
+          <thead><tr><th>明细编号 / 时间</th><th>供应商</th><th>归属账期月</th><th>明细类型</th><th>来源单据号 / 说明</th><th>订单行号</th><th class="num">折后行实付额/计费基数</th><th class="num">固化佣金比例</th><th class="num">佣金变动金额</th><th>出账状态 / 关联账单号</th></tr></thead>
           <tbody>${trs || `<tr><td colspan="10">${emptyState('暂无符合条件的佣金明细')}</td></tr>`}</tbody>
         </table></div>
-        <div class="list-footer"><span>共 ${details.length} 条明细 · 佣金明细池只插不改（Append-Only）；同一订单行多次部分退款时，单行累计退佣不超过该行正向计提总额</span><span>运费不计佣 · 退运费不冲佣 · CARRY_OVER 由系统自动结转</span></div>`;
+        <div class="list-footer"><span>共 ${details.length} 条</span><span>数据更新时间：${App.simNow()}</span></div>`;
     }
-    const page = `${p12Head('月结佣金账单管理', '平台月结佣金账单查看、供应商缴费回单审核核销、主动登记核销与全平台佣金明细查询。逾期双冻结为系统常驻机制，仅支持按账单特批展期。')}
+    const page = `${p12Head('月结佣金账单管理', '月结佣金账单查看、缴费回单审核核销与佣金明细查询。')}
       <div class="adm-card">${tabsHtml}${body}</div>`;
     return App.admShell('finance', 'commissionBills', page);
   };
@@ -408,7 +407,7 @@
   App.actions['p12-pool-reset'] = () => { Object.assign(App.ui.p12, { poolMonth: 'all', poolType: 'all', poolSupplier: 'all', poolDoc: '' }); App.refresh(); };
   App.actions['p12-pool-export'] = () => {
     const rows = filteredPoolDetails();
-    App.downloadCSV('全平台佣金明细流水池.csv', ['明细编号', '供应商', '归属账期月', '明细类型', '来源单据号', '订单行ID', '折后行实付额/计费基数', '固化佣金比例', '佣金变动金额', '出账状态', '关联月结账单号', '时间', '说明'], rows.map(d => [d.detailNo, App.supplierName(d.supplierId), d.billingMonth, d.itemType, d.sourceDocNo, d.sourceLineId, d.baseAmount == null ? '' : d.baseAmount, d.commissionRate == null ? '' : d.commissionRate + '%', d.commissionAmount, d.billBindStatus, d.commissionBillNo || '—', d.createdAt, d.desc || '']));
+    App.downloadCSV('全平台佣金明细流水池.csv', ['明细编号', '供应商', '归属账期月', '明细类型', '来源单据号', '订单行号', '折后行实付额/计费基数', '固化佣金比例', '佣金变动金额', '出账状态', '关联月结账单号', '时间', '说明'], rows.map(d => [d.detailNo, App.supplierName(d.supplierId), d.billingMonth, ({ CHARGE: '正向计提', REFUND_DEDUCT: '退佣冲减', CARRY_OVER: '上月结转' }[d.itemType] || d.itemType), d.sourceDocNo, d.sourceLineId, d.baseAmount == null ? '' : d.baseAmount, d.commissionRate == null ? '' : d.commissionRate + '%', d.commissionAmount, d.billBindStatus === 'BILLED' ? '已出账' : '未出账', d.commissionBillNo || '—', d.createdAt, d.desc || '']));
   };
 
   /* ============================================================
@@ -417,10 +416,10 @@
   App.views.adminPlatformBank = function () {
     const b = DB.PLATFORM_BANK;
     const page = `${App.admCrumb(['财务结算', '平台月结佣金', '平台对公收款账户'])}
-      ${adminHead('平台对公收款账户', '维护平台接收供应商月结佣金线下对公打款的官方账户。保存后实时生效于供应商「平台佣金账单 → 查看官方对公账户 / 上传缴费回单」弹窗与月结佣金账单详情抽屉。', readonlyTag('平台财务 / 财务主管均可配置'))}
+      ${adminHead('平台对公收款账户', '维护平台接收供应商月结佣金线下对公打款的官方账户。')}
       <div class="adm-card adm-form-card">
         <div class="adm-section-title">官方对公收款账户信息</div>
-        <div class="adm-risk-strip">${icon('info', 'icon-sm')}<div>平台上线前必须完成官方对公账户初始化；未配置时供应商缴费页展示「平台对公收款账户未配置，请联系平台财务客服」并触发运维告警（EX-COM-09）。</div></div>
+        <div class="adm-risk-strip">${icon('info', 'icon-sm')}<div>平台上线前须完成官方对公账户初始化；未配置时供应商缴费页将提示「平台对公收款账户未配置，请联系平台财务客服」。</div></div>
         <div class="form-item"><label class="form-label"><span class="req">*</span>收款户名</label><input class="input" id="pb-name" value="${esc(b.accountName)}" placeholder="请输入平台官方对公收款户名" maxlength="60"><div class="form-error hidden" id="pb-name-err"></div></div>
         <div class="form-item"><label class="form-label"><span class="req">*</span>开户银行及支行</label><input class="input" id="pb-bank" value="${esc(b.bank)}" placeholder="请填写完整开户行及支行名称，如：中国建设银行石家庄裕华支行" maxlength="100"><div class="form-help">须补全至具体支行 / 分行营业部，便于供应商网银转账核对。</div><div class="form-error hidden" id="pb-bank-err"></div></div>
         <div class="form-row">
@@ -459,15 +458,15 @@
       <div class="adm-stat"><div class="as-label">当前被冻结店铺数</div><div class="as-value red">${frozen.length}<span style="font-size:12px;font-weight:500;color:#B85E5E;"> 家</span></div><div class="as-sub">佣金逾期导致信用收单 + 钱包提现双冻结</div></div>
       <div class="adm-stat"><div class="as-label">展期中账单数</div><div class="as-value blue">${ext.length}<span style="font-size:12px;font-weight:500;color:#5C82B5;"> 张</span></div><div class="as-sub">展期截止日 ≥ 今天（${today()}），展期内跳过扫描</div></div>
       <div class="adm-stat"><div class="as-label">当前有效逾期佣金账单</div><div class="as-value orange">${eff.length}<span style="font-size:12px;font-weight:500;color:#C28A3A;"> 张</span></div><div class="as-sub">未结清且未处于有效展期</div></div>
-      <div class="adm-stat"><div class="as-label">处罚 / 解冻审计日志</div><div class="as-value">${logs.length}<span style="font-size:12px;font-weight:500;color:#8C99A8;"> 条</span></div><div class="as-sub">SUPPLIER_PENALTY_LOG 只插不改</div></div>
+      <div class="adm-stat"><div class="as-label">处罚 / 解冻审计日志</div><div class="as-value">${logs.length}<span style="font-size:12px;font-weight:500;color:#8C99A8;"> 条</span></div><div class="as-sub">处罚与解冻记录全量留痕</div></div>
     </div>`;
     const trs = logs.map(l => {
       const meta = App.PENALTY_LABEL[l.source] || { label: l.source, type: 'info' };
       const sup = DB.SUPPLIERS[l.supplierId];
       return `<tr class="${l.source === 'AUTO_OVERDUE' || l.source === 'AUTO_EXTEND_REFREEZE' ? 'row-warn' : ''}">
         <td><div class="bill-no">${l.logNo}</div></td>
-        <td>${tag(meta.label, meta.type)}<div class="sub-line">${l.source}</div></td>
-        <td><div class="supplier-name">${esc(sup ? sup.name : l.supplierId)}</div><div class="sub-line">store[commission_rate] = ${rateText(sup ? sup.commissionRate : 0)}</div></td>
+        <td>${tag(meta.label, meta.type)}</td>
+        <td><div class="supplier-name">${esc(sup ? sup.name : l.supplierId)}</div><div class="sub-line">平台服务费 ${rateText(sup ? sup.commissionRate : 0)}</div></td>
         <td><div class="bill-no">${esc(l.billNo || '—')}</div></td>
         <td class="nowrap">${l.extendDeadline || '<span class="muted">—</span>'}</td>
         <td>${esc(l.operator || '—')}</td>
@@ -476,10 +475,10 @@
       </tr>`;
     }).join('');
     const roleBox = isSuper
-      ? `<div class="adm-risk-strip">${icon('shield', 'icon-sm')}<div><b>当前角色：财务主管 / 超管。</b>如需解除逾期账单引发的双冻结，请前往「月结佣金账单管理」对指定逾期账单执行「解除冻结（特批展期）」，必填展期截止日与不少于 5 字原因，并追加 <code>MANUAL_EXTEND_UNFREEZE</code> 审计日志。</div><button class="btn btn-primary btn-sm" style="margin-left:auto;white-space:nowrap;" data-action="p13-go-bills">前往月结佣金账单管理 &gt;</button></div>`
-      : `<div class="adm-deny-box">${icon('lock')}<div><b>当前角色：平台财务。</b>仅可查看风控与展期日志；「解除冻结（特批展期）」仅财务主管 / 超管可操作，当前角色下该功能入口已隐藏，后端接口同步拒绝越权调用（TC-COM-09）。</div></div>`;
+      ? `<div class="adm-risk-strip">${icon('shield', 'icon-sm')}<div><b>当前角色：财务主管 / 超管。</b>如需解除逾期账单引发的双冻结，请前往「月结佣金账单管理」执行「解除冻结（特批展期）」，须填写展期截止日与不少于 5 字原因并记录审计日志。</div><button class="btn btn-primary btn-sm" style="margin-left:auto;white-space:nowrap;" data-action="p13-go-bills">前往月结佣金账单管理 &gt;</button></div>`
+      : `<div class="adm-deny-box">${icon('lock')}<div><b>当前角色：平台财务。</b>仅可查看风控与展期日志；「解除冻结（特批展期）」仅财务主管 / 超管可操作。</div></div>`;
     const page = `${App.admCrumb(['财务结算', '风控与审计', '佣金风控与展期日志'])}
-      ${adminHead('佣金风控与展期日志', '只读展示 SUPPLIER_PENALTY_LOG（只插不改）：系统按账单自动双冻结/解冻与超管特批展期全量留痕。每月 16 日 00:05 首次执行逾期扫描，此后每日 00:05 幂等补扫；展期到期日次日 00:05 仍未结清将自动重新纳入并重新冻结（AUTO_EXTEND_REFREEZE）。', readonlyTag('只读审计日志'))}
+      ${adminHead('佣金风控与展期日志', '查看佣金逾期冻结、解冻与特批展期审计日志。')}
       ${strip}
       ${roleBox}
       <div class="adm-card">
@@ -488,14 +487,14 @@
           <thead><tr><th>日志编号</th><th>触发源</th><th>供应商</th><th>关联账单号</th><th>展期截止日</th><th>操作人</th><th>原因</th><th>时间</th></tr></thead>
           <tbody>${trs || `<tr><td colspan="8">${emptyState('暂无风控处罚与展期日志')}</td></tr>`}</tbody>
         </table></div>
-        <div class="list-footer"><span>触发源说明：AUTO_OVERDUE 逾期自动双冻结 · AUTO_PAID_RELEASE 结清自动解冻 · MANUAL_EXTEND_UNFREEZE 特批展期解冻 · AUTO_EXTEND_REFREEZE 展期到期重冻</span><span>系统时区：Asia/Shanghai（东八区）</span></div>
+        <div class="list-footer"><span>共 ${logs.length} 条</span><span>数据更新时间：${App.simNow()}</span></div>
       </div>`;
     return App.admShell('finance', 'riskLog', page);
   };
   App.actions['p13-go-bills'] = () => { App.ui.p12.tab = 'bills'; App.navigate('adminCommissionBills'); };
 
   /* ============================================================
-     P14 · 管理端存量页面增强（后台首页 / 信用订单售后管理 / 供应商列表与编辑 / 角色管理）
+     P14 · 管理端页面增强（后台首页 / 信用订单售后管理 / 供应商列表与编辑 / 角色管理）
      ============================================================ */
   App.views.adminP14 = function (params) {
     const sub = (params && params.sub) || App.ui.p14.sub || 'dashboard';
@@ -529,18 +528,18 @@
       { key: 'vouchers', label: '待审核佣金凭证', num: pendingCom, icon: 'doc', cls: pendingCom ? 'warn' : '', sub: '供应商已上传、等待平台财务审核核销' },
       { key: 'risk', label: '佣金逾期冻结店铺', num: frozen, icon: 'lock', cls: frozen ? 'danger' : '', sub: '信用收单 + 我的钱包提现双冻结' },
       { key: 'aftersales', label: '处理中的信用售后', num: pendingAfs, icon: 'refresh', cls: pendingAfs ? 'warn' : '', sub: '待供应商审核 / 客服介入冻结自动收货' },
-      { key: 'creditBills', label: '信用应收逾期账单', num: overdueBills, icon: 'order', cls: overdueBills ? 'warn' : '', sub: '平台只读监控，不代供应商核销货款' },
+      { key: 'creditBills', label: '信用应收逾期账单', num: overdueBills, icon: 'order', cls: overdueBills ? 'warn' : '', sub: '监控逾期未结清信用账单' },
       { key: 'creditAccounts', label: '授信逾期冻结账户', num: overdueAccs, icon: 'user', cls: overdueAccs ? 'danger' : '', sub: '仅冻结归属门店信用下单，不影响其他店' },
       { key: 'commission', label: '展期中佣金账单', num: extCount, icon: 'clock', cls: extCount ? '' : '', sub: '展期内跳过逾期扫描，到期次日自动重冻' },
       { key: 'creditOrders', label: '信用订单待发货', num: creditWaitShip, icon: 'truck', cls: '', sub: '待供应商录入发货信息并提交发货' },
-      { key: 'creditReceive', label: '信用订单待收货', num: creditWaitReceive, icon: 'truck', cls: '', sub: '发货后 15 天自动确认收货（每日 00:15）' }
+      { key: 'creditReceive', label: '信用订单待收货', num: creditWaitReceive, icon: 'truck', cls: '', sub: '发货后 15 天自动确认收货' }
     ].map(t => `<button class="dash-todo ${t.cls}" data-action="p14-todo" data-todo="${t.key}" title="${esc(t.sub)}"><span class="dt-icon">${icon(t.icon, 'icon-lg')}</span><span class="dt-body"><span class="dt-label">${t.label}</span><span class="dt-num" style="display:block;">${t.num}</span></span><span class="dt-arrow">${icon('chevron-right', 'icon-sm')}</span></button>`).join('');
     const logs = (App.state.penaltyLogs || []).map(l => { const meta = App.PENALTY_LABEL[l.source] || { label: l.source, type: 'info' }; return `<div class="dash-list-row"><div><b>${meta.label}</b> · ${esc(l.billNo || '')}<div class="dl-time">${esc(l.reason || '')}</div></div><div class="dl-time nowrap">${esc(l.createdAt)}</div></div>`; }).join('');
     const pendingV = pendingComVouchersAll().map(v => `<div class="dash-list-row"><div><b>${v.voucherNo}</b> · ${esc(DB.SUPPLIERS[v.supplierId].short)}<div class="dl-time">申报 ${money(v.voucherAmount)} · 打款 ${v.payDate} · 待审核</div></div><button class="link-btn text-sm" data-action="p14-todo" data-todo="vouchers">去审核 &gt;</button></div>`).join('');
     const quick = `<div class="dash-quick-links">${[['财务结算 · 月结佣金账单', 'commission'], ['风控与展期日志', 'risk'], ['信用监控 · 授信监控', 'creditAccounts'], ['信用监控 · 应收账单', 'creditBills'], ['信用订单售后管理', 'aftersales'], ['供应商列表', 'suppliers'], ['角色管理 · 权限隔离', 'roles']].map(([label, key]) => `<button class="dash-quick" data-action="p14-todo" data-todo="${key}">${icon('arrow-right', 'icon-sm')}${label}</button>`).join('')}</div>`;
     const page = `${App.admCrumb(['我的面板', '后台首页'])}
-      ${adminHead('后台首页', '冀贸易通平台后台管理中心 · 我的待办与经营概览', readonlyTag('演示业务日：' + today()))}
-      <div class="dash-welcome"><div><div class="dw-title">下午好，${userName}（${roleLabel}）</div><div class="dw-sub">当前业务演示日 ${today()}（东八区）· 系统运行正常 · 定时任务：每日 00:05 逾期补扫 / 每日 00:15 自动确认收货 / 每月 1 日 02:00 月结出账</div></div><div class="flex-center gap-8"><span class="tag ${isSuper ? 'tag-primary' : 'tag-warning'}">${isSuper ? '可核销 · 可特批展期' : '可核销 · 无特批展期权限'}</span></div></div>
+      ${adminHead('后台首页', '冀贸易通平台后台管理中心 · 我的待办与经营概览')}
+      <div class="dash-welcome"><div><div class="dw-title">下午好，${userName}（${roleLabel}）</div><div class="dw-sub">系统运行正常，以下为您汇总当日待办事项。</div></div><div class="flex-center gap-8"><span class="tag ${isSuper ? 'tag-primary' : 'tag-warning'}">${isSuper ? '可核销 · 可特批展期' : '可核销 · 无特批展期权限'}</span></div></div>
       <div class="adm-card"><div class="adm-section-title">我的待办</div><div class="dash-todo-grid">${todos}</div></div>
       <div class="dash-two-col">
         <div class="adm-card"><div class="adm-section-title">最近风控与核销动态</div>${logs || '<div class="muted text-sm">暂无动态</div>'}</div>
@@ -556,8 +555,8 @@
     else if (k === 'creditBills') App.navigate('adminCreditBills');
     else if (k === 'creditAccounts') App.navigate('adminCreditAccounts');
     else if (k === 'commission') { App.ui.p12.tab = 'bills'; App.navigate('adminCommissionBills'); }
-    else if (k === 'creditOrders') App.navigate('adminPlaceholder', { module: 'order', sideKey: 'orderList', title: '订单列表（存量 · 信用订单筛选）', group: '订单管理' });
-    else if (k === 'creditReceive') App.navigate('adminPlaceholder', { module: 'order', sideKey: 'orderList', title: '订单列表（存量 · 信用订单筛选）', group: '订单管理' });
+    else if (k === 'creditOrders') App.navigate('adminPlaceholder', { module: 'order', sideKey: 'orderList', title: '订单列表（信用订单筛选）', group: '订单管理' });
+    else if (k === 'creditReceive') App.navigate('adminPlaceholder', { module: 'order', sideKey: 'orderList', title: '订单列表（信用订单筛选）', group: '订单管理' });
     else if (k === 'suppliers') { App.ui.p14.sub = 'suppliers'; App.navigate('adminP14', { sub: 'suppliers' }); }
     else if (k === 'roles') { App.ui.p14.sub = 'roles'; App.navigate('adminP14', { sub: 'roles' }); }
   };
@@ -592,7 +591,7 @@
         <td><div class="bill-no">${r.refundNo}</div><div class="sub-line">申请 ${esc(r.applyTime)}</div></td>
         <td><div class="bill-no">${r.orderNo}</div><div class="sub-line">${esc(App.supplierName(r.supplierId))}</div></td>
         <td>${esc(App.buyerDisplayName(r.buyerId))}</td>
-        <td>${r.stage === 'PRE_CONFIRM' ? tag('收货前 PRE_CONFIRM', 'primary') : tag('收货后 POST_CONFIRM', 'warning')}</td>
+        <td>${r.stage === 'PRE_CONFIRM' ? tag('收货前', 'primary') : tag('收货后', 'warning')}</td>
         <td>${r.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}</td>
         <td class="num">${money(r.goodsRefundAmount)}</td>
         <td class="num">${money(r.freightRefundAmount || 0)}</td>
@@ -605,23 +604,23 @@
     }).join('');
     const auditRows = App.state.adminAuditLogs.map(l => `<tr><td class="nowrap">${l.id}</td><td class="nowrap">${esc(l.time)}</td><td>${esc(l.operator)}</td><td>${esc(l.action)}</td><td><span class="bill-no">${esc(l.target)}</span></td><td>${esc(l.detail)}</td></tr>`).join('');
     const page = `${App.admCrumb(['订单管理', '信用订单售后管理'])}
-      ${adminHead('信用订单售后管理', '一期必建 · 信用订单专属售后退款单（ORDER_REFUND）查询与客服介入。可对「待收货 + 收货前售后」订单冻结 / 解除冻结自动确认收货（写审计日志）；收货后售后仅在确认收货后 15 天售后期内可申请。', `<span class="read-tag">客服介入 · 写审计日志</span>`)}
+      ${adminHead('信用订单售后管理', '查询信用订单售后单，并对符合条件的订单冻结或解除冻结自动确认收货。')}
       <div class="adm-card">
         <div class="adm-filter-bar">
           <div class="filter-item"><label>售后单号/订单号：</label><input class="input input-wide" id="p14-afsNo" placeholder="RFD... / ORD..." value="${esc(f.afsNo)}" data-enter="p14-afs-search"></div>
-          <div class="filter-item"><label>归属阶段：</label><select class="select" id="p14-afsStage" data-change="p14-afs-filter"><option value="all" ${f.afsStage === 'all' ? 'selected' : ''}>全部</option><option value="PRE_CONFIRM" ${f.afsStage === 'PRE_CONFIRM' ? 'selected' : ''}>收货前 PRE_CONFIRM</option><option value="POST_CONFIRM" ${f.afsStage === 'POST_CONFIRM' ? 'selected' : ''}>收货后 POST_CONFIRM</option></select></div>
+          <div class="filter-item"><label>归属阶段：</label><select class="select" id="p14-afsStage" data-change="p14-afs-filter"><option value="all" ${f.afsStage === 'all' ? 'selected' : ''}>全部</option><option value="PRE_CONFIRM" ${f.afsStage === 'PRE_CONFIRM' ? 'selected' : ''}>收货前</option><option value="POST_CONFIRM" ${f.afsStage === 'POST_CONFIRM' ? 'selected' : ''}>收货后</option></select></div>
           <div class="filter-item"><label>售后状态：</label><select class="select" id="p14-afsStatus" data-change="p14-afs-filter"><option value="all" ${f.afsStatus === 'all' ? 'selected' : ''}>全部</option><option value="PENDING_AUDIT" ${f.afsStatus === 'PENDING_AUDIT' ? 'selected' : ''}>待供应商审核</option><option value="APPROVED" ${f.afsStatus === 'APPROVED' ? 'selected' : ''}>已同意退款</option><option value="REJECTED" ${f.afsStatus === 'REJECTED' ? 'selected' : ''}>已驳回</option><option value="WAIT_RETURN" ${f.afsStatus === 'WAIT_RETURN' ? 'selected' : ''}>待买家寄回</option></select></div>
           <div class="filter-item"><button class="btn btn-primary btn-sm" data-action="p14-afs-search">${icon('search', 'icon-sm')}搜索</button><button class="btn btn-sm" data-action="p14-afs-reset">重置</button></div>
         </div>
-        <div class="adm-toolbar"><div class="at-left"><span class="at-hint">${icon('info', 'icon-sm')}共 ${rows.length} 张信用售后单 · 同一订单同一时刻仅允许 1 张处理中售后单；收货前最多发起 3 次，最多顺延 2 次（每次 48 小时）</span></div><div class="at-right">${readonlyTag('售后审核由供应商完成 · 平台仅查看与客服介入冻结自动收货')}</div></div>
+        <div class="adm-toolbar"><div class="at-left"><span class="at-hint">${icon('info', 'icon-sm')}共 ${rows.length} 张信用售后单</span></div></div>
         <div class="table-wrap"><table class="el-table compact adm-table">
           <thead><tr><th>售后单号</th><th>关联订单号</th><th>分销商</th><th>归属阶段</th><th>售后类型</th><th class="num">商品退款额</th><th class="num">退运费额</th><th class="num">退款总计</th><th>状态</th><th>申请原因 / 审核意见</th><th>客服冻结自动收货</th><th>操作</th></tr></thead>
           <tbody>${trs || `<tr><td colspan="12">${emptyState('暂无符合条件的信用售后单')}</td></tr>`}</tbody>
         </table></div>
-        <div class="list-footer"><span>客服介入冻结后，每日 00:15 自动确认收货任务将跳过本单；解除冻结后补足至少 48 小时收货窗口并写审计日志。</span><span>数据更新时间：${App.simNow()}</span></div>
+        <div class="list-footer"><span>共 ${rows.length} 条</span><span>数据更新时间：${App.simNow()}</span></div>
       </div>
       <div class="adm-card">
-        <div class="adm-tabs-row"><div class="adm-section-title" style="margin-bottom:0;">客服介入审计日志（只插不改）</div><span class="at-hint">${icon('lock', 'icon-sm')} 共 ${App.state.adminAuditLogs.length} 条 · 不支持编辑 / 删除</span></div>
+        <div class="adm-tabs-row"><div class="adm-section-title" style="margin-bottom:0;">客服介入审计日志</div><span class="at-hint">${icon('lock', 'icon-sm')} 共 ${App.state.adminAuditLogs.length} 条</span></div>
         <div class="table-wrap"><table class="el-table compact adm-table"><thead><tr><th>日志编号</th><th>时间</th><th>操作人</th><th>操作</th><th>目标单据</th><th>说明</th></tr></thead><tbody>${auditRows}</tbody></table></div>
       </div>`;
     return App.admShell(module, side, page);
@@ -667,15 +666,15 @@
       const accCount = DB.ACCOUNTS.filter(a => a.supplierId === s.id).length;
       return `<tr class="${frozen ? 'row-warn' : ''}">
         <td><div class="flex-center gap-8"><span class="thumb ${s.id === 'yutai' ? 'thumb-gift' : s.id === 'huaxin' ? 'thumb-mortar' : 'thumb-grain'}" style="width:32px;height:32px;font-size:13px;">${esc(s.logoChar)}</span><div><div class="supplier-name">${esc(s.name)}</div><div class="sub-line">${esc(s.subjectType)}主体 · 联系人 ${esc(s.contact)} ${esc(s.phone)}</div></div></div></td>
-        <td>${s.shopStatus === '正常' ? tag('正常', 'success') : tag('下线', 'info')}<div class="sub-line">店铺状态（存量字段）</div></td>
+        <td>${s.shopStatus === '正常' ? tag('正常', 'success') : tag('下线', 'info')}</td>
         <td>${frozen ? tag('佣金逾期冻结', 'danger') : tag('正常', 'success')}<div class="sub-line" style="${frozen ? 'color:#D05252;' : ''}">${frozen ? '信用收单 · 我的钱包提现双冻结' : '未触发佣金逾期风控'}</div></td>
-        <td class="num"><b class="num">${rateText(s.commissionRate)}</b><div class="sub-line">store[commission_rate]</div></td>
+        <td class="num"><b class="num">${rateText(s.commissionRate)}</b></td>
         <td class="center">${accCount} 户</td>
         <td class="ops"><button class="link-btn" data-action="p14-sup-edit" data-sup="${s.id}">编辑</button></td>
       </tr>`;
     }).join('');
     const page = `${App.admCrumb(['用户管理', '供应商列表'])}
-      ${adminHead('供应商列表', '存量页面增强：新增只读列「信用/提现风控状态」，与原有「店铺状态：正常/下线」分列展示；编辑页「平台服务费（store[commission_rate]）」旁增加快照口径提示。', `<span class="read-tag">${icon('lock', 'icon-sm')}信用/提现风控状态只读 · 由佣金逾期机制维护</span>`)}
+      ${adminHead('供应商列表', '管理供应商基础信息、店铺状态与平台服务费率。')}
       <div class="adm-card">
         <div class="adm-filter-bar">
           <div class="filter-item"><label>供应商名称：</label><input class="input input-wide" id="p14-supQ" placeholder="企业名称 / 联系人" value="${esc(f.supQ)}" data-enter="p14-sup-search"></div>
@@ -684,12 +683,12 @@
           <div class="filter-item"><button class="btn btn-primary btn-sm" data-action="p14-sup-search">${icon('search', 'icon-sm')}搜索</button><button class="btn btn-sm" data-action="p14-sup-reset">重置</button></div>
           <div style="margin-left:auto;">${exportBtn('p14-sup-export')}</div>
         </div>
-        <div class="adm-risk-strip amber">${icon('info', 'icon-sm')}<div><b>字段隔离提醒：</b>「店铺状态：正常/下线」为存量运营开关；「信用/提现风控状态」为月结佣金逾期自动双冻结/解冻结果（只读），二者分列展示、互不替代。修改平台服务费仅对后续新单生效，不回刷历史信用单。</div></div>
+        <div class="adm-risk-strip amber">${icon('info', 'icon-sm')}<div>店铺状态为运营开关；信用/提现风控状态由月结佣金逾期机制自动维护，二者互不替代。修改平台服务费仅对后续新单生效。</div></div>
         <div class="table-wrap"><table class="el-table compact adm-table">
-          <thead><tr><th>供应商名称</th><th>店铺状态（存量）</th><th>信用/提现风控状态（只读）</th><th class="num">平台服务费</th><th class="center">授信账户数</th><th>操作</th></tr></thead>
+          <thead><tr><th>供应商名称</th><th>店铺状态</th><th>信用/提现风控状态（只读）</th><th class="num">平台服务费</th><th class="center">授信账户数</th><th>操作</th></tr></thead>
           <tbody>${trs || `<tr><td colspan="6">${emptyState('暂无符合条件的供应商')}</td></tr>`}</tbody>
         </table></div>
-        <div class="list-footer"><span>共 ${rows.length} 家供应商 · 风控状态变更记录见「财务结算 → 风控与审计 → 佣金风控与展期日志」</span><span>数据更新时间：${App.simNow()}</span></div>
+        <div class="list-footer"><span>共 ${rows.length} 条</span><span>数据更新时间：${App.simNow()}</span></div>
       </div>`;
     return App.admShell(module, side, page);
   }
@@ -707,7 +706,7 @@
     const s = DB.SUPPLIERS[App.ui.p14.editSupplierId || 'yutai'] || DB.SUPPLIERS.yutai;
     const frozen = isComFrozen(s);
     const page = `${App.admCrumb(['用户管理', '供应商列表', '编辑供应商'])}
-      ${adminHead('编辑供应商', `存量编辑页增强 · ${esc(s.name)}`, `<button class="btn btn-sm" data-action="p14-sup-edit-back">${icon('chevron-left', 'icon-sm')}返回供应商列表</button>`)}
+      ${adminHead('编辑供应商', `维护「${esc(s.name)}」的基础信息与平台服务费率配置。`, `<button class="btn btn-sm" data-action="p14-sup-edit-back">${icon('chevron-left', 'icon-sm')}返回供应商列表</button>`)}
       <div class="adm-card adm-form-card">
         <div class="adm-section-title">基础信息</div>
         <div class="form-row">
@@ -720,11 +719,11 @@
         </div>
         <div class="divider"></div>
         <div class="adm-section-title">经营与费率配置</div>
-        <div class="form-item"><label class="form-label">店铺状态</label><div class="flex-center gap-16"><label class="radio"><input type="radio" name="supShopStatus" value="正常" ${s.shopStatus === '正常' ? 'checked' : ''}>正常</label><label class="radio"><input type="radio" name="supShopStatus" value="下线" ${s.shopStatus === '下线' ? 'checked' : ''}>下线</label><span class="form-help" style="margin-top:0;">存量运营开关，独立于右侧信用/提现风控状态</span></div></div>
+        <div class="form-item"><label class="form-label">店铺状态</label><div class="flex-center gap-16"><label class="radio"><input type="radio" name="supShopStatus" value="正常" ${s.shopStatus === '正常' ? 'checked' : ''}>正常</label><label class="radio"><input type="radio" name="supShopStatus" value="下线" ${s.shopStatus === '下线' ? 'checked' : ''}>下线</label><span class="form-help" style="margin-top:0;">运营开关，独立于右侧信用/提现风控状态</span></div></div>
         <div class="form-item">
-          <label class="form-label"><span class="req">*</span>平台服务费（store[commission_rate]）</label>
+          <label class="form-label"><span class="req">*</span>平台服务费</label>
           <div class="input-group" style="width:220px;"><input class="input" id="sup-rate" type="number" min="0.01" max="60" step="0.01" value="${Number(s.commissionRate).toFixed(2)}" style="border-radius:4px 0 0 4px;text-align:right;"><span class="addon" style="border-left:0;border-right:1px solid #DCDFE6;border-radius:0 4px 4px 0;order:2;">%</span></div>
-          <div class="form-alert-note info-box amber mt-8" style="max-width:620px;">${icon('info', 'icon-sm')} <b>修改仅对后续新单生效，不回刷历史信用单。</b>确认收货计提统一取下单瞬间固化的行级 <code>commissionRateSnapshot</code>（下单时读取本配置并锁定），后续调整不影响历史订单的应收金额、到期日与佣金金额（EX-ORD-06）。当前有效范围：0% &lt; 佣金 ≤ 60%。</div>
+          <div class="form-alert-note info-box amber mt-8" style="max-width:620px;">${icon('info', 'icon-sm')} <b>修改仅对后续新单生效，不影响历史信用单。</b>确认收货计提统一取下单时固化的行级服务费率，后续调整不影响历史订单的应收金额、到期日与佣金金额。当前有效范围：0% &lt; 佣金 ≤ 60%。</div>
           <div class="form-error hidden" id="sup-rate-err"></div>
         </div>
         <div class="form-item"><label class="form-label">信用/提现风控状态（只读）</label><div style="padding:9px 12px;border:1px solid #E5EAF0;border-radius:4px;background:#FAFBFD;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${frozen ? tag('佣金逾期冻结', 'danger') : tag('正常', 'success')}<span class="text-sm muted">${frozen ? '当前店铺因月结佣金逾期被系统自动双冻结（信用收单 + 我的钱包提现）；结清核销或财务主管特批展期后自动解除。' : '当前未触发佣金逾期双冻结。'}</span></div><div class="form-help">该状态由平台月结佣金逾期自动双冻结/解冻机制维护，不在供应商编辑页手工修改；与店铺状态「正常/下线」严格分列。</div></div>
@@ -751,7 +750,6 @@
     const [module, side] = adminP14Shell('roles');
     const rows = DB.ROLES.map(r => `<tr class="${r.newRole ? 'row-warn' : ''}">
       <td><span class="role-name">${r.newRole ? `<span class="badge blue" style="min-width:30px;height:18px;font-size:10px;">新增</span>` : ''}${esc(r.name)}</span>${r.builtin ? '<span class="sub-line" style="display:inline;margin-left:6px;">内置</span>' : ''}</td>
-      <td><span class="role-code">${esc(r.code)}</span></td>
       <td class="center">${r.users}</td>
       <td>${esc(r.count)}<div class="sub-line">${esc(r.desc)}</div></td>
       <td>${r.canVerify ? `<span class="perm-badge-yes">${icon('check', 'icon-sm')}已授权</span>` : `<span class="perm-badge-no">${icon('close', 'icon-sm')}未授权</span>`}</td>
@@ -760,25 +758,25 @@
       <td class="ops"><button class="link-btn" data-action="p14-role-perm" data-role="${r.id}">权限设置</button></td>
     </tr>`).join('');
     const page = `${App.admCrumb(['系统设置', '角色管理'])}
-      ${adminHead('角色管理', '存量 RBAC 角色树新增「平台财务」「财务主管」两个财务结算角色。点击「权限设置」可预览菜单树中「月结佣金核销」与「解除冻结（特批展期）」的勾选隔离差异。', `<button class="btn btn-primary btn-sm" data-action="p14-role-perm" data-role="finance">${icon('eye', 'icon-sm')}预览「平台财务」权限设置</button>`)}
+      ${adminHead('角色管理', '管理平台后台角色与财务结算权限，支持预览各角色的权限范围。', `<button class="btn btn-primary btn-sm" data-action="p14-role-perm" data-role="finance">${icon('eye', 'icon-sm')}预览「平台财务」权限设置</button>`)}
       <div class="adm-card">
-        <div class="adm-risk-strip">${icon('info', 'icon-sm')}<div><b>角色隔离要点：</b>「平台财务」可查看全平台佣金账单、配置平台对公账户、审核核销缴费回单与主动登记核销，但<b>不可执行特批展期</b>；「财务主管 / 超管」额外拥有「解除冻结（特批展期）」权限，每次操作必填展期截止日与不少于 5 字原因并强留痕。</div></div>
+        <div class="adm-risk-strip">${icon('info', 'icon-sm')}<div><b>角色隔离要点：</b>「平台财务」可审核核销缴费回单与配置平台对公账户，但<b>不可执行特批展期</b>；「财务主管 / 超管」额外拥有「解除冻结（特批展期）」权限。</div></div>
         <div class="table-wrap"><table class="el-table compact adm-table">
-          <thead><tr><th>角色名称</th><th>角色标识</th><th class="center">用户数</th><th>权限范围</th><th>月结佣金核销 / 主动核销</th><th>解除冻结（特批展期）</th><th>状态</th><th>操作</th></tr></thead>
+          <thead><tr><th>角色名称</th><th class="center">用户数</th><th>权限范围</th><th>月结佣金核销 / 主动核销</th><th>解除冻结（特批展期）</th><th>状态</th><th>操作</th></tr></thead>
           <tbody>${rows}</tbody>
         </table></div>
-        <div class="list-footer"><span>共 ${DB.ROLES.length} 个角色 · 角色权限与后台菜单树、接口鉴权同源；点击「权限设置」为只读预览，不修改真实权限</span><span>财务结算模块于本一期新增为第 7 个顶级模块</span></div>
+        <div class="list-footer"><span>共 ${DB.ROLES.length} 条</span><span>数据更新时间：${App.simNow()}</span></div>
       </div>`;
     return App.admShell(module, side, page);
   }
   App.actions['p14-role-perm'] = (d) => App.modals.rolePerm({ roleId: d.role });
 
-  /* ---- 管理端存量占位页 ---- */
+  /* ---- 管理端占位页 ---- */
   App.views.adminPlaceholder = function (params) {
-    const module = params.module || 'goods'; const side = params.sideKey || ''; const title = params.title || '存量页面'; const group = params.group || '';
+    const module = params.module || 'goods'; const side = params.sideKey || ''; const title = params.title || '功能页面'; const group = params.group || '';
     const page = `${App.admCrumb([group || '系统', title])}
-      ${adminHead(title, '管理端存量页面占位 · 不在本期信用交易改造范围内')}
-      <div class="adm-card"><div class="placeholder-card" style="padding:56px 20px;"><div class="ph-icon">${icon('doc', 'icon-xl')}</div><h3>${esc(title)}</h3><p>${group ? esc(group) + ' · ' : ''}该页面为平台后台存量功能，本原型保留菜单骨架与页面占位，便于评审确认「财务结算」第 7 模块及信用订单售后管理等新增入口的落位。</p><div class="mt-16"><button class="btn btn-sm" data-action="adm-module" data-module="finance">前往财务结算 · 信用监控（只读）</button></div></div></div>`;
+      ${adminHead(title, '该功能暂未纳入演示范围。')}
+      <div class="adm-card"><div class="placeholder-card" style="padding:56px 20px;"><div class="ph-icon">${icon('doc', 'icon-xl')}</div><h3>${esc(title)}</h3><p>${group ? esc(group) + ' · ' : ''}该功能暂未纳入演示范围。</p><div class="mt-16"><button class="btn btn-sm" data-action="adm-module" data-module="finance">前往财务结算 · 信用监控</button></div></div></div>`;
     return App.admShell(module, side, page);
   };
 })();
