@@ -474,7 +474,7 @@
         <div class="kv-item"><span class="k">售后类型</span><span class="v">${r.refundType === 'REFUND_ONLY' ? '仅退款' : '退货退款'}</span></div>
         <div class="kv-item"><span class="k">申请时间</span><span class="v">${esc(r.applyTime)}</span></div>
       </div>
-      <div class="m06-allocation-wrap mb-12"><div class="table-wrap"><table class="el-table"><thead><tr><th>退款商品 / 规格</th><th class="num">行实付额</th><th class="num">商品退款额</th></tr></thead><tbody>${r.lines.map(l => `<tr><td>${esc(l.goodsName)}<div class="cell-sub">${esc(l.spec || '')}</div></td><td class="num">${money(l.payAmount)}</td><td class="num"><b class="text-orange">${money(l.refundLineAmount)}</b></td></tr>`).join('')}</tbody></table></div></div>
+      <div class="m06-allocation-wrap mb-12"><div class="table-wrap"><table class="el-table"><thead><tr><th>退款商品 / 规格</th><th class="num">行实付额</th><th class="num">商品退款额</th></tr></thead><tbody>${r.lines.length ? r.lines.map(l => `<tr><td>${esc(l.goodsName)}<div class="cell-sub">${esc(l.spec || '')}</div></td><td class="num">${money(l.payAmount)}</td><td class="num"><b class="text-orange">${money(l.refundLineAmount)}</b></td></tr>`).join('') : '<tr><td colspan="3" class="muted center">仅退运费，无商品行退款</td></tr>'}</tbody></table></div></div>
       <div class="calc-bar" style="margin-top:0;margin-bottom:12px;"><span class="cb-item">商品退款额 <strong>${money(r.goodsRefundAmount)}</strong></span><span class="cb-item">退运费额 <strong>${money(r.freightRefundAmount || 0)}</strong></span><span class="cb-item">退款总计 <strong class="red">${money(refundTotal)}</strong></span></div>
       <div class="info-box mb-12"><b>申请原因：</b>${esc(r.reason || '—')}<div class="afs-image-row"><span class="afs-evidence">凭证图 1</span><span class="afs-evidence">凭证图 2</span>${r.evidenceCount > 2 ? `<span class="afs-evidence">+${r.evidenceCount - 2} 张</span>` : ''}</div></div>
       <div class="alert ${r.stage === 'POST_CONFIRM' && (overflowDelta > 0 || unpaidBefore <= 0) ? 'alert-warning' : 'alert-info'} mb-12">${icon('info')}<div><b>${r.stage === 'POST_CONFIRM' ? '收货后退款信用释放与溢收处理：' : '收货前退款处理：'}</b>${calcNote}</div></div>
@@ -546,7 +546,7 @@
               const charged = round2(lineGoodsCap * rate / 100);
               const priorDeduct = round2(DB.COMMISSION_DETAILS.filter(d => d.itemType === 'REFUND_DEDUCT' && d.orderNo === ord.orderNo && d.sourceLineId === lineId).reduce((s, d) => s + Math.abs(d.commissionAmount || 0), 0));
               const remainCap = Math.max(0, round2(charged - priorDeduct));
-              const priorRefundedLine = round2(DB.REFUNDS.filter(rr => rr.orderNo === ord.orderNo && rr.stage === 'POST_CONFIRM' && rr.status === 'APPROVED').reduce((s, rr) => s + (rr.lines || []).filter(x => x.lineIndex === l.lineIndex).reduce((ss, x) => ss + (x.refundLineAmount || 0), 0), 0));
+              const priorRefundedLine = round2(DB.REFUNDS.filter(rr => rr.orderNo === ord.orderNo && rr.stage === 'POST_CONFIRM' && rr.status === 'APPROVED' && rr.refundNo !== cur.refundNo).reduce((s, rr) => s + (rr.lines || []).filter(x => x.lineIndex === l.lineIndex).reduce((ss, x) => ss + (x.refundLineAmount || 0), 0), 0));
               const totalRefundedLine = round2(priorRefundedLine + l.refundLineAmount);
               const raw = round2(l.refundLineAmount * rate / 100);
               const deduct = totalRefundedLine >= lineGoodsCap - 0.004 ? remainCap : round2(Math.min(raw, remainCap));
