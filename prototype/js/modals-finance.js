@@ -119,7 +119,8 @@
      M10 · 平台佣金核销 / 主动登记核销
      ============================================================ */
   function processCommissionVerify({ voucher, rows, receiveDate, diffReason, remark, opts }) {
-    const beforeFrozen = {}; const autoClosed = [];
+    const beforeFrozen = {}; const autoClosed = []; const beforeExt = {};
+    rows.forEach(row => { const sid = row.bill.supplierId; if (!(sid in beforeExt)) beforeExt[sid] = App.commissionBillsWithActiveExtension().some(b => b.supplierId === sid); });
     rows.forEach(row => {
       const b = row.bill; const amt = round2(row.verifiedAmount); if (amt <= 0.004) return;
       if (!(b.supplierId in beforeFrozen)) beforeFrozen[b.supplierId] = App.isSupplierFrozen(b.supplierId);
@@ -147,7 +148,7 @@
     const operator = App.state.demo.adminRole === 'supervisor' ? '财务主管 张主管' : '平台财务 李会计';
     Object.keys(beforeFrozen).forEach(sid => {
       const effBefore = beforeFrozen[sid];
-      const remaining = App.reconcileCommissionFreeze(sid, operator);
+      const remaining = App.reconcileCommissionFreeze(sid, operator, { hadActiveExtBefore: !!beforeExt[sid] });
       if (effBefore && remaining === 0) unfrozen.push(sid);
     });
     return { verifiedTotal, count, autoClosed, unfrozen };

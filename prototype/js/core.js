@@ -355,17 +355,18 @@
     App.ui.p07.selectedBills = [];
   }
   // 平台核销/主动核销后，重算指定供应商双冻结状态
-  function reconcileCommissionFreeze(supplierId, operatorLabel) {
+  function reconcileCommissionFreeze(supplierId, operatorLabel, opts) {
     const sup = supplier(supplierId);
     const eff = activeOverdueCommissionBills(supplierId);
     const activeExt = commissionBillsWithActiveExtension().filter(b => b.supplierId === supplierId);
-    const hadExtension = DB.COMMISSION_BILLS.some(b => b.supplierId === supplierId && b.extendDeadline && b.extendDeadline >= today());
+    const hadActiveExtBefore = !!(opts && opts.hadActiveExtBefore);
     const extBill = DB.COMMISSION_BILLS.find(b => b.supplierId === supplierId && b.extendDeadline) || DB.COMMISSION_BILLS.filter(b => b.supplierId === supplierId && b.billStatus === 'PAID' && b.paidAmount > 0).slice(-1)[0];
     if (eff.length === 0) {
       const wasFrozen = !!(sup.creditReceiveFrozen || sup.withdrawFrozen);
       sup.creditReceiveFrozen = false; sup.withdrawFrozen = false;
-      if (wasFrozen || (hadExtension && activeExt.length === 0)) {
-        App.state.penaltyLogs.unshift(makePenaltyLog('AUTO_PAID_RELEASE', supplierId, extBill ? extBill.commissionBillNo : '', hadExtension && activeExt.length === 0 && extBill ? extBill.extendDeadline : null, operatorLabel || '平台财务', hadExtension && activeExt.length === 0 ? '展期内完成核销结清：展期截止日仅留档，信用收单与钱包提现双冻结正式解除并关闭风险事件' : (activeExt.length ? '展期内部分核销，双冻结保持解除，展期继续有效' : '核销入账后有效逾期账单归零，自动解除信用收单与钱包提现双冻结'), simNow()));
+      const closedActiveExt = hadActiveExtBefore && activeExt.length === 0;
+      if (wasFrozen || closedActiveExt) {
+        App.state.penaltyLogs.unshift(makePenaltyLog('AUTO_PAID_RELEASE', supplierId, extBill ? extBill.commissionBillNo : '', closedActiveExt && extBill ? extBill.extendDeadline : null, operatorLabel || '平台财务', closedActiveExt ? '展期内完成核销结清：展期截止日仅留档，信用收单与钱包提现双冻结正式解除并关闭风险事件' : (activeExt.length ? '展期内部分核销，双冻结保持解除，展期继续有效' : '核销入账后有效逾期账单归零，自动解除信用收单与钱包提现双冻结'), simNow()));
       }
       if (supplierId === 'yutai') {
         App.state.demo.commissionFreeze = activeExt.length ? 'extended' : 'normal';
