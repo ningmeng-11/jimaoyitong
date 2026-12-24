@@ -182,6 +182,7 @@
   }
   function buyerOrderRow(o) {
     const g = o.goods[0] || {}; const isCredit = o.payType === 'CREDIT';
+    const totalQty = o.goods.reduce((s, x) => s + (x.qty || 1), 0);
     let statusHtml;
     if (isCredit && o.status === 'WAIT_RECEIVE') statusHtml = buyerCountdownHtml(o);
     else statusHtml = tag(PAY_LABEL[o.status] || o.status, o.status === 'COMPLETED' ? 'success' : o.status === 'CANCELLED' ? 'info' : o.status === 'WAIT_PAY' ? 'warning' : 'primary');
@@ -194,7 +195,7 @@
     const amount = isCredit ? money(o.totalAmount) : '$' + num(o.totalAmount);
     return `<tr>
       <td><div class="order-no">${o.orderNo}</div><div class="order-time">${esc(o.orderTime)}</div><div class="row-note">${esc(App.supplierName(o.supplierId))}</div></td>
-      <td><div class="order-goods-cell"><span class="thumb ${g.thumb || 'thumb-gift'}" style="width:38px;height:38px;font-size:13px;">${g.thumbChar || '货'}</span><div><div class="og-name" title="${esc(g.name)}">${esc(g.name)}</div><div class="og-spec">${esc(g.spec || '')} · ×${g.qty || 1}</div></div></div></td>
+      <td><div class="order-goods-cell"><span class="thumb ${g.thumb || 'thumb-gift'}" style="width:38px;height:38px;font-size:13px;">${g.thumbChar || '货'}</span><div><div class="og-name" title="${esc(g.name)}${o.goods.length > 1 ? ` 等 ${o.goods.length} 种商品` : ''}">${esc(g.name)}${o.goods.length > 1 ? ` ${tag(`等 ${o.goods.length} 种商品`, 'info')}` : ''}</div><div class="og-spec">${esc(g.spec || '')} · ${o.goods.length > 1 ? `共 ${totalQty} 件` : `×${g.qty || 1}`}</div></div></div></td>
       <td class="nowrap">${isCredit ? '人民币(¥)' : '美元($)'}</td>
       <td class="num">${amount}</td>
       <td>${payHtml}</td>

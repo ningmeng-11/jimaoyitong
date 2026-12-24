@@ -5,6 +5,11 @@
   const App = window.App, DB = window.JMT_DATA;
   const { esc, money, num, icon, tag, emptyState, round2, dateOnly, today, addDays, maxDate } = App;
 
+  function goodsOverviewText(o) {
+    const list = o.goods || []; const g0 = list[0] || {}; const totalQty = list.reduce((s, x) => s + (x.qty || 1), 0);
+    if (list.length <= 1) return `${esc(g0.name || '—')} ×${g0.qty || 1}`;
+    return `${esc(g0.name || '—')} ×${g0.qty || 1}（等 ${list.length} 种商品 · 共 ${totalQty} 件）`;
+  }
   function receiptPaper(o) {
     const amount = o.amountText || money(o.amount || 0);
     return `<div class="receipt-paper">
@@ -409,7 +414,7 @@
     App.openModal({
       title: '拒单并取消订单', subtitle: orderNo, size: 'sm',
       body: `<div class="alert alert-warning mb-12">${icon('warning')}<div>拒单后订单将立即取消：<b>将释放已占用信用额度 ${money(release)} 并恢复商品可售数量</b>，该操作不可撤销。</div></div>
-        <div class="info-box mb-12">商品：${esc((o.goods[0] || {}).name || '—')} ×${(o.goods[0] || {}).qty || 1}<br>买家：${esc(App.buyerDisplayName(o.buyerId))} · 订单金额 ${money(o.totalAmount)}（含运费 ${money(o.freightAmount)}）</div>
+        <div class="info-box mb-12">商品：${goodsOverviewText(o)}<br>买家：${esc(App.buyerDisplayName(o.buyerId))} · 订单金额 ${money(o.totalAmount)}（含运费 ${money(o.freightAmount)}）</div>
         <div class="form-item"><label class="form-label"><span class="req">*</span>拒单原因 <span class="char-count"><span id="m04-count">0</span>/200</span></label><textarea class="textarea" id="m04-reason" maxlength="200" placeholder="请填写拒单原因（5~200 字），将透传给买家，例如：该批次商品已被其他客户预订，库存不足，无法按约发货"></textarea><div class="form-error hidden" id="m04-err"></div></div>
         <div class="form-help">${icon('lock', 'icon-sm')} 拒单取消与买家取消、供应商发货不可同时生效；若买家已先取消或订单已发货，将提示「订单状态已变更，请刷新后重试」。</div>`,
       footer: `<button class="btn" data-close-btn>取消</button><button class="btn btn-danger" id="m04-submit">确认拒单并取消</button>`,
@@ -1074,7 +1079,7 @@
     const state = { refundType: 'REFUND_ONLY', checked: {}, amounts: {}, freight: '', reason: '', files: [] };
     const body = `
       <div class="flex-center gap-8 wrap mb-12"><span class="mode-badge">${stage === 'PRE_CONFIRM' ? '收货前售后' : '收货后售后 · 15 天售后期内'}</span><span class="text-sm muted">订单 ${esc(o.orderNo)} · ${esc(App.supplierName(o.supplierId))}</span>${stage === 'PRE_CONFIRM' ? `<span class="text-sm" style="color:#C7831D;">${o.autoConfirmFrozenByCS ? '客服已介入冻结自动收货，处理中暂停自动收货' : o.autoConfirmDeadline ? `当前自动收货截止 ${esc(o.autoConfirmDeadline)}` : ''}</span>` : `<span class="text-sm" style="color:#C7831D;">售后期截止 ${esc(o.afterSaleDeadline)}</span>`}</div>
-      <div class="info-box mb-12" style="display:flex;gap:16px;flex-wrap:wrap;"><span>商品：${esc((o.goods[0] || {}).name || '—')} ×${(o.goods[0] || {}).qty || 1}</span><span>订单应付总额 <b class="num">${money(o.totalAmount)}</b></span><span>剩余信用占额 <b class="num text-orange">${money(remainingCredit)}</b></span>${bill ? `<span>对应账单 <b>${bill.billNo}</b> · 未还余额 <b class="num text-orange">${money(bill.unpaidAmount)}</b></span>` : ''}</div>
+      <div class="info-box mb-12" style="display:flex;gap:16px;flex-wrap:wrap;"><span>商品：${goodsOverviewText(o)}</span><span>订单应付总额 <b class="num">${money(o.totalAmount)}</b></span><span>剩余信用占额 <b class="num text-orange">${money(remainingCredit)}</b></span>${bill ? `<span>对应账单 <b>${bill.billNo}</b> · 未还余额 <b class="num text-orange">${money(bill.unpaidAmount)}</b></span>` : ''}</div>
       <div class="form-item"><label class="form-label"><span class="req">*</span>售后类型</label><div class="flex-center gap-20"><label class="radio"><input type="radio" name="m08-type" value="REFUND_ONLY" ${state.refundType === 'REFUND_ONLY' ? 'checked' : ''}>仅退款</label><label class="radio"><input type="radio" name="m08-type" value="RETURN_REFUND">退货退款</label><span class="form-help" style="margin-top:0;">${stage === 'PRE_CONFIRM' ? '部分退款后订单保持待收货；全额退款将关闭订单并终止自动收货' : '仅限确认收货后 15 天售后期内申请；已发货售后退款不自动回补库存'}</span></div></div>
       <div class="form-item"><label class="form-label"><span class="req">*</span>选择退款商品并填写退款金额</label>
         <div class="afs-modal-lines">
@@ -1317,7 +1322,7 @@
     const companies = ['顺丰速运', '京东物流', '中通快递', '德邦物流'];
     App.openModal({
       title: '录入发货信息并提交发货', subtitle: o.orderNo, size: 'sm',
-      body: `<div class="info-box mb-12">商品：${esc((o.goods[0] || {}).name || '—')} ×${(o.goods[0] || {}).qty || 1}<br>收货人：${esc(o.receiver.name)} ${esc(o.receiver.phone)} · ${esc(o.receiver.address)}</div>
+      body: `<div class="info-box mb-12">商品：${goodsOverviewText(o)}<br>收货人：${esc(o.receiver.name)} ${esc(o.receiver.phone)} · ${esc(o.receiver.address)}</div>
         <div class="form-item"><label class="form-label"><span class="req">*</span>物流公司</label><select class="select" id="ship-company">${companies.map(c => `<option value="${c}">${c}</option>`).join('')}</select></div>
         <div class="form-item"><label class="form-label"><span class="req">*</span>物流单号</label><input class="input" id="ship-no" maxlength="32" placeholder="请输入物流单号（6~32 位字母/数字）"><div class="form-error hidden" id="ship-err"></div></div>
         <div class="alert alert-info">${icon('info')}<div>提交发货后订单转为「待收货」，并从发货时间起算 15 天自动确认收货；距到期剩余 3 天向买家发送提醒。若买家已先取消订单，发货将提示订单状态已变更。</div></div>`,

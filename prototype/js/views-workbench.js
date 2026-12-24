@@ -313,6 +313,7 @@
   }
   function sellerOrderRow(o) {
     const g = o.goods[0] || {};
+    const totalQty = o.goods.reduce((s, x) => s + (x.qty || 1), 0);
     const isCredit = o.payType === 'CREDIT';
     const statusLabel = ORDER_STATUS_LABEL[o.status] || o.status;
     let statusHtml = tag(statusLabel, o.status === 'COMPLETED' ? 'success' : o.status === 'CANCELLED' ? 'info' : o.status === 'WAIT_PAY' ? 'warning' : 'primary');
@@ -330,8 +331,8 @@
     return `<tr>
       <td><div class="order-no">${o.orderNo}</div><div class="order-time">${esc(o.orderTime)}</div></td>
       <td><span class="thumb ${g.thumb || 'thumb-gift'}">${g.thumbChar || '货'}</span></td>
-      <td><div class="order-goods-cell"><div><div class="og-name" title="${esc(g.name)}">${esc(g.name)}</div><div class="og-spec">${esc(g.spec || '')}</div></div></div></td>
-      <td class="num">${g.qty || 1}</td>
+      <td><div class="order-goods-cell"><div><div class="og-name" title="${esc(g.name)}${o.goods.length > 1 ? ` 等 ${o.goods.length} 种商品` : ''}">${esc(g.name)}${o.goods.length > 1 ? ` ${tag(`等 ${o.goods.length} 种商品`, 'info')}` : ''}</div><div class="og-spec">${esc(g.spec || '')}</div></div></div></td>
+      <td class="num">${totalQty}</td>
       <td class="num">${isCredit ? money(g.unitPrice) : ttMoney(o, g.unitPrice)}</td>
       <td>${isCredit ? '人民币(¥)' : '美元($)'}</td>
       <td class="num"><div class="cell-main">${amount}</div><div class="cell-sub">实付 ${amount}</div></td>
