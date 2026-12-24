@@ -50,7 +50,7 @@
         if (b) {
           const overlayOpen = !!(document.querySelector('#overlay-root') && document.querySelector('#overlay-root').firstElementChild);
           if (!overlayOpen) App.refresh();
-          App.toast(`信用应收账单 ${b.billNo} 已生成并回写，可点击「去还款 / 查看账单」`, 'success', 3200);
+          App.toast(`信用应收账单 ${b.billNo} 已生成，可点击「去还款 / 查看账单」`, 'success', 3200);
         }
       }
     }, 1800);
@@ -153,7 +153,6 @@
     else statusHtml = tag(PAY_LABEL[o.status] || o.status, o.status === 'COMPLETED' ? 'success' : o.status === 'CANCELLED' ? 'info' : o.status === 'WAIT_PAY' ? 'warning' : 'primary');
     if (isCredit) {
       if (o.status === 'COMPLETED' && !o.arBillNo) statusHtml += '<div class="row-note warn">信用账单生成中</div>';
-      if (o.status === 'WAIT_SHIP') statusHtml += '<div class="row-note">未发货可秒取消，额度与库存同事务释放</div>';
       if (o.status === 'CANCELLED') statusHtml += `<div class="row-note">${esc(o.cancelReason || '已取消')}</div>`;
     }
     const payHtml = isCredit ? `<div class="pay-cell"><span class="tag tag-primary">信用下单</span><div class="pc-sub blue">收货后${o.paymentTermDaysSnapshot}天</div></div>` : `<div class="pay-cell"><span class="tag tt-tag">对公转账</span><div class="pc-sub">T/T 预付</div></div>`;
@@ -180,7 +179,7 @@
     const rows = filteredBuyerOrders();
     const content = `<div class="wb-card">
       <div class="flex-between mb-12 wrap gap-8">
-        <div><h2 style="font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;">${icon('order')}我的订单<span class="text-sm muted" style="font-weight:400;">下单、收货、还款与售后入口</span></h2><div class="text-13 muted mt-4">信用订单跳过「待付款」直接进入「待发货」；未发货前可秒取消并释放信用额度、回补轻库存。</div></div>
+        <div><h2 style="font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;">${icon('order')}我的订单<span class="text-sm muted" style="font-weight:400;">下单、收货、还款与售后入口</span></h2><div class="text-13 muted mt-4">信用订单跳过「待付款」直接进入「待发货」。</div></div>
         <div class="buyer-switch">当前买家：<div class="seg-tabs"><button class="seg-tab ${f.buyer === 'zhangsan' ? 'active' : ''}" data-action="p08-buyer" data-buyer="zhangsan">张三（河北诚达商贸）</button><button class="seg-tab ${f.buyer === 'lisi' ? 'active' : ''}" data-action="p08-buyer" data-buyer="lisi">李四商贸有限公司</button></div></div>
       </div>
       <div class="buyer-filter-bar">
@@ -195,7 +194,7 @@
           <tbody>${rows.map(buyerOrderRow).join('') || `<tr><td colspan="9">${emptyState('暂无符合条件的订单')}</td></tr>`}</tbody>
         </table>
       </div>
-      <div class="list-footer"><span>共 ${rows.length} 条订单 · 买家视角仅展示订单履约、账单与还款信息，信用单不复用旧 T/T 付款凭证字段</span><span>信用订单付款凭证 / 凭证审核状态统一显示「—」</span></div>
+      <div class="list-footer"><span>共 ${rows.length} 条订单</span></div>
     </div>`;
     return App.wbShell('p08', content);
   };
@@ -219,8 +218,8 @@
     const release = round2(o.totalAmount - (o.creditReleased || 0));
     App.confirmModal({
       title: '取消订单', type: 'warning', okText: '确认取消订单', cancelText: '再想想',
-      body: `确认取消订单 <b>${o.orderNo}</b> 吗？<br>未发货阶段买家取消<span class="bold">无需供应商审核，提交后立即生效</span>：同一事务释放已占用信用额度 <b class="text-orange">${money(release)}</b>，并回补各 SKU 可售库存。取消后不可恢复。`,
-      onOk() { App.cancelOrderByBuyer(o.orderNo, '买家未发货前秒取消（无需供应商审核）'); }
+      body: `确认取消订单 <b>${o.orderNo}</b> 吗？<br>未发货阶段买家取消<span class="bold">无需供应商审核，提交后立即生效</span>：将释放已占用信用额度 <b class="text-orange">${money(release)}</b>，并恢复商品可售数量。取消后不可恢复。`,
+      onOk() { App.cancelOrderByBuyer(o.orderNo, '买家未发货前取消订单（无需供应商审核）'); }
     });
   };
   App.actions['p08-confirm-receive'] = (d) => {
@@ -241,20 +240,20 @@
     if (o.status === 'COMPLETED' && afterSaleExpired(o)) { App.toast('已超过确认收货后 15 天售后期，如需售后请联系供应商线下协商', 'warning', 3200); return; }
     if (o.status === 'WAIT_RECEIVE' && o.preConfirmAfterSaleCount >= 3) { App.toast('本订单收货前售后次数已达上限，到期将自动确认收货', 'warning', 3000); return; }
     if (o.status === 'COMPLETED' && !o.arBillNo) { App.toast('信用账单正在生成中，请稍后刷新重试', 'warning', 3000); return; }
-    if (o.payType !== 'CREDIT') { App.toast('旧 T/T 外贸订单售后服务为存量流程', 'info'); return; }
+    if (o.payType !== 'CREDIT') { App.toast('旧 T/T 外贸订单售后服务请与供应商线下协商', 'info'); return; }
     App.modals.m08({ orderNo: o.orderNo });
   };
   App.actions['p08-repay'] = (d) => {
     const o = App.order(d.order); if (!o) return;
     if (o.payType !== 'CREDIT') { App.toast('旧 T/T 外贸订单请查看付款凭证，不生成信用应收账单', 'info', 2400); return; }
-    if (!o.arBillNo) { App.toast('信用账单正在生成中，请稍后刷新重试（可进入订单详情点击「刷新」模拟回写）', 'warning', 3200); return; }
+    if (!o.arBillNo) { App.toast('信用账单正在生成中，请稍后刷新重试', 'warning', 3200); return; }
     const b = App.bill(o.arBillNo);
     App.ui.p09.buyer = o.buyerId; App.ui.p09.tab = 'bills'; App.ui.p09.billSupplier = o.supplierId; App.ui.p09.billSub = b && b.unpaidAmount > 0 ? 'unpaid' : 'paid'; App.ui.p09.selectedBills = []; App.ui.p09.highlightBill = o.arBillNo;
     App.navigate('p09');
     App.toast(`已定位到信用账单 ${o.arBillNo}`, 'info', 2200);
   };
   App.actions['p08-view-tt-voucher'] = (d) => { const o = App.order(d.order); if (o) App.modals.receipt({ title: 'T/T 付款凭证预览（旧外贸流程）', kind: 'tt', order: o }); };
-  App.actions['p08-invoice'] = () => App.toast('查看发票为存量功能，不在本期范围', 'info', 2000);
+  App.actions['p08-invoice'] = () => App.toast('查看发票功能暂未开放', 'info', 2000);
 
   /* ============================================================
      P09 · 个人中心 -> 我的信用与账单（3-Tab）
@@ -321,7 +320,7 @@
           <button class="pill-tab ${group === 'frozen' ? 'active' : ''}" data-action="p09-credit-group" data-group="frozen">冻结 / 待结清店铺(${frozenCount})</button>
         </div><div class="text-sm muted">${f.buyer === 'zhangsan' ? '按店独立隔离：A 店逾期不会影响 B 店额度；关闭授信且无欠款的店铺已自动隐藏。' : '该买家当前可用授信店铺为 0，冻结 / 待结清店铺仍保留对公账户查看与还款入口。'}</div></div>
         ${visible.length ? `<div class="credit-cards">${cardHtml}</div>` : `<div class="empty-cards">${group === 'available' ? '暂无可用授信店铺' : '暂无冻结 / 待结清店铺'}<div class="text-sm muted mt-8">${f.buyer === 'zhangsan' ? '可切换上方分组查看其他店铺，或前往进货车使用在线支付采购。' : '可切换至「张三」查看多店铺额度隔离与跨店合并还款拦截效果。'}</div></div>`}
-        <div class="info-box mt-16" style="display:flex;gap:16px;flex-wrap:wrap;"><span>${icon('shield', 'icon-sm')} 信用额度仅可用于本店国内人民币现货采购商品，不可提现、不可跨店通用。</span><span>${icon('info', 'icon-sm')} 供应商关闭授信或解除合作后，只要仍有未结清欠款，本页与「冻结 / 待结清店铺」会持续保留查看对公账户与上传还款回单的入口。</span></div>`;
+`;
     } else if (f.tab === 'bills') {
       const suppliers = Array.from(new Set(buyerBills.map(b => b.supplierId)));
       const supplierId = f.billSupplier;
@@ -415,7 +414,7 @@
             <tbody>${trs || `<tr><td colspan="10">${emptyState('暂无符合条件的还款凭证')}</td></tr>`}</tbody>
           </table>
         </div>
-        <div class="list-footer"><span>共 ${vs.length} 张还款凭证 · 凭证与核销流水只插不改，审核结果由供应商财务确认</span><span>已驳回凭证可核对原因后重新上传</span></div>`;
+        <div class="list-footer"><span>共 ${vs.length} 张还款凭证</span></div>`;
     }
     const content = `<div class="wb-card">
       <div class="p09-top"><div><h2>${icon('credit')}我的信用与账单</h2><div class="p09-tip">按供应商维度独立授信、独立账单、独立还款；跨店额度互不通用，A 店逾期不影响 B 店。</div></div>${switchHtml}</div>
@@ -488,12 +487,12 @@
       </tr>`;
     }).join('');
     const content = `<div class="wb-card">
-      <div class="flex-between mb-12 wrap gap-8"><div><h2 style="font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;">${icon('share')}我的供应商<span class="text-sm muted" style="font-weight:400;">存量页面轻度联动 · 透出授信状态与可用额度</span></h2><div class="text-13 muted mt-4">当前买家：张三（河北诚达商贸） · 仅在已建立合作关系的供应商店铺展示授信入口</div></div><button class="btn btn-primary btn-sm" data-action="p09s-open-credit">前往「我的信用与账单」 &gt;</button></div>
+      <div class="flex-between mb-12 wrap gap-8"><div><h2 style="font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;">${icon('share')}我的供应商</h2><div class="text-13 muted mt-4">当前买家：张三（河北诚达商贸） · 仅在已建立合作关系的供应商店铺展示授信入口</div></div><button class="btn btn-primary btn-sm" data-action="p09s-open-credit">前往「我的信用与账单」 &gt;</button></div>
       <div class="table-wrap"><table class="el-table">
         <thead><tr><th>供应商名称</th><th>经营类目</th><th>分销等级</th><th>合作状态</th><th>授信状态</th><th class="num">可用额度</th><th>操作</th></tr></thead>
         <tbody>${rows}</tbody>
       </table></div>
-      <div class="list-footer"><span>共 ${accounts.length} 家合作供应商 · 新增「授信状态 / 可用额度」列与快捷入口，不改变原有供应商列表结构</span><span>额度与账单严格按供应商隔离</span></div>
+      <div class="list-footer"><span>共 ${accounts.length} 家合作供应商</span></div>
     </div>`;
     return App.wbShell('p09Suppliers', content);
   };
@@ -555,7 +554,7 @@
           <thead><tr><th>订单编号</th><th>订单结算完成时间</th><th>归属板块</th><th>商品/服务名称</th><th class="num">订单金额/元</th><th class="num">实际收益金额/元</th><th>备注</th></tr></thead>
           <tbody>${trs || `<tr><td colspan="7">${emptyState('暂无符合条件的收益明细')}</td></tr>`}</tbody>
         </table></div>
-        <div class="wallet-debit-note">当前筛选结果 ${rows.length} 条，实际收益合计 <b class="num" style="color:#303133;">${num(totalIncome)}</b> 元；其中已结算收益计入可提现余额，待结算收益计入待结算金额。知识 / 好货 / 服务板块收益在冻结时整体限制新提现，不拆分放行。</div>`;
+        <div class="wallet-debit-note">当前筛选结果 ${rows.length} 条，实际收益合计 <b class="num" style="color:#303133;">${num(totalIncome)}</b> 元。</div>`;
     } else {
       const wr = w.withdrawRecords.filter(r => {
         if (f.wStatus && f.wStatus !== 'all' && r.status !== f.wStatus) return false;
@@ -569,7 +568,7 @@
       bodyHtml = `${frozen ? `<div class="info-box blue mb-12">${icon('info', 'icon-sm')} 当前仅冻结新发起的「立即提现」申请；冻结前已提交至连连支付通道处理中的在途提现记录继续正常展示与打款，不受本次冻结影响。</div>` : ''}
         <div class="wallet-filter"><input class="input wf-input" id="p10-wq" placeholder="请输入提现单号 / 状态查找" value="${esc(f.wQ || '')}" data-enter="p10-wsearch"><label class="wf-label">提现状态：</label><select class="select wf-select" id="p10-wstatus" data-change="p10-wfilter"><option value="all" ${(!f.wStatus || f.wStatus === 'all') ? 'selected' : ''}>全部</option><option value="连连打款处理中（在途）" ${f.wStatus === '连连打款处理中（在途）' ? 'selected' : ''}>连连打款处理中（在途）</option><option value="已到账" ${f.wStatus === '已到账' ? 'selected' : ''}>已到账</option></select><button class="btn btn-primary btn-sm" data-action="p10-wsearch">搜索</button><button class="btn btn-sm" data-action="p10-wreset">重置</button><button class="btn btn-primary btn-sm" data-action="p10-wexport">${icon('download', 'icon-sm')}导出</button></div>
         <div class="table-wrap"><table class="el-table wallet-table"><thead><tr><th>提现单号</th><th>申请时间</th><th>提现方式</th><th class="num">提现金额/元</th><th>状态</th><th>到账时间</th><th>备注</th></tr></thead><tbody>${trs || `<tr><td colspan="7">${emptyState('暂无符合条件的提现记录')}</td></tr>`}</tbody></table></div>
-        <div class="wallet-debit-note">收益提现记录展示已提交至连连支付的提现申请；冻结仅拦截新申请，在途提现单不受影响。</div>`;
+`;
     }
     const content = `<div class="wb-card wallet-card">
       ${banner}
@@ -613,9 +612,9 @@
   function statusDescription(o, side) {
     const buyerSide = side === 'buyer';
     if (o.payType === 'TT') {
-      return o.status === 'WAIT_PAY' ? '旧 T/T 外贸订单：等待买家完成线下对公转账并上传付款凭证，由供应商审核。' : '旧 T/T 外贸订单：已完成存量付款凭证审核与履约流程。';
+      return o.status === 'WAIT_PAY' ? '旧 T/T 外贸订单：等待买家完成线下对公转账并上传付款凭证，由供应商审核。' : '旧 T/T 外贸订单：已完成付款凭证审核与履约流程。';
     }
-    if (o.status === 'WAIT_SHIP') return buyerSide ? '等待供应商发货。未发货前您可取消订单，系统将立即释放信用额度并回补库存。' : '等待您录入发货信息并提交发货；未发货前买家可秒取消，您也可拒单取消（同事务释放额度 + 回补轻库存）。';
+    if (o.status === 'WAIT_SHIP') return buyerSide ? '等待供应商发货。未发货前您可取消订单，系统将立即释放信用额度并恢复商品库存。' : '等待您录入发货信息并提交发货；未发货前买家可取消订单，您也可拒单取消（将释放已占用额度并恢复商品库存）。';
     if (o.status === 'WAIT_RECEIVE') {
       const pend = buyerPendingRefund(o.orderNo); const left = Math.max(0, daysBetween(today(), dateOnly(o.autoConfirmDeadline)));
       if (pend) return '售后处理中，已暂停自动确认收货。' + (buyerSide ? '请等待供应商审核完成后再确认收货。' : '请处理待审核售后申请；拒绝或撤销后不足 48 小时将补足至 48 小时。');
@@ -623,10 +622,10 @@
       return `供应商已提交发货，发货后 15 天自动确认收货，当前剩余 ${left} 天（每日 00:15 扫描）。`;
     }
     if (o.status === 'COMPLETED') {
-      if (!o.arBillNo) return '交易已完成，信用应收账单正在生成并回写（账单异步回写空窗口）。';
-      return buyerSide ? '交易已完成，信用应收账单已生成，请按账期完成线下对公打款并上传回单。' : '交易已完成，信用应收账单已生成回写；佣金按行固化费率计提。';
+      if (!o.arBillNo) return '交易已完成，信用应收账单正在生成，请稍后刷新。';
+      return buyerSide ? '交易已完成，信用应收账单已生成，请按账期完成线下对公打款并上传回单。' : '交易已完成，信用应收账单已生成；佣金按行固化费率计提。';
     }
-    return `订单已取消：${o.cancelReason || '—'}；已占用信用与轻库存已释放。`;
+    return `订单已取消：${o.cancelReason || '—'}；已占用信用额度与商品库存已释放。`;
   }
   function logisticsRows(o) {
     if (!o.logistics) return [];
@@ -643,9 +642,9 @@
     if (o.status === 'WAIT_SHIP' || o.status === 'WAIT_RECEIVE') return '待确认收货计提（与货款回收解耦，确认收货即计提）';
     if (o.status === 'CANCELLED') return '订单已取消，不计提佣金';
     const month = o.confirmedAt ? String(o.confirmedAt).slice(0, 7) : '';
-    if (!o.arBillNo) return `已确认收货，佣金计提处理中（账单回写后归属 ${month} 月结）`;
+    if (!o.arBillNo) return `已确认收货，佣金计提处理中（账单生成后归属 ${month} 月结）`;
     const issued = DB.COMMISSION_BILLS.some(b => b.supplierId === o.supplierId && b.billingMonth === month);
-    return issued ? `已计入 ${month} 月结佣金账单（按行固化，不回刷）` : `已计入 ${month} 月结佣金（待次月 1 日 02:00 出账）`;
+    return issued ? `已计入 ${month} 月结佣金账单` : `已计入 ${month} 月结佣金（待次月 1 日 02:00 出账）`;
   }
   function buildDetailSections(o, side) {
     const isCredit = o.payType === 'CREDIT';
@@ -678,7 +677,7 @@
     </div>`;
     const receiverInfo = `<div class="detail-section"><div class="detail-section-head"><h3>${icon('user', 'icon-sm')}收货信息</h3></div><div class="detail-section-body"><div class="detail-info-grid" style="grid-template-columns:1fr 1fr 2fr;"><div class="di-item"><div class="di-label">收货人</div><div class="di-value">${esc(o.receiver.name)}</div></div><div class="di-item"><div class="di-label">联系电话</div><div class="di-value">${esc(o.receiver.phone)}</div></div><div class="di-item"><div class="di-label">收货地址</div><div class="di-value">${esc(o.receiver.address)}</div></div></div></div></div>`;
     const lrows = logisticsRows(o);
-    const logisticsInfo = `<div class="detail-section"><div class="detail-section-head"><h3>${icon('truck', 'icon-sm')}物流信息</h3>${o.logistics ? `<span class="text-sm muted">${esc(o.logistics.company)} · ${esc(o.logistics.trackingNo)}</span>` : ''}</div><div class="detail-section-body">${lrows.length ? `<div class="logistics-timeline">${lrows.map((r, i) => `<div class="lt-row ${i === 0 ? 'latest' : ''}"><span class="lt-dot"></span><div><div class="lt-text">${esc(r.text)}</div><div class="lt-time">${esc(r.time)}</div></div></div>`).join('')}</div>` : `<div class="empty-inline">${o.status === 'WAIT_SHIP' ? '供应商尚未发货，暂无物流信息；发货后将自动写入 shippedAt 并启动 15 天自动收货倒计时。' : o.payType === 'TT' ? '旧 T/T 外贸订单暂无平台物流信息。' : '暂无物流信息。'}</div>`}</div></div>`;
+    const logisticsInfo = `<div class="detail-section"><div class="detail-section-head"><h3>${icon('truck', 'icon-sm')}物流信息</h3>${o.logistics ? `<span class="text-sm muted">${esc(o.logistics.company)} · ${esc(o.logistics.trackingNo)}</span>` : ''}</div><div class="detail-section-body">${lrows.length ? `<div class="logistics-timeline">${lrows.map((r, i) => `<div class="lt-row ${i === 0 ? 'latest' : ''}"><span class="lt-dot"></span><div><div class="lt-text">${esc(r.text)}</div><div class="lt-time">${esc(r.time)}</div></div></div>`).join('')}</div>` : `<div class="empty-inline">${o.status === 'WAIT_SHIP' ? '供应商尚未发货，暂无物流信息；发货后将启动 15 天自动收货倒计时。' : o.payType === 'TT' ? '旧 T/T 外贸订单暂无平台物流信息。' : '暂无物流信息。'}</div>`}</div></div>`;
 
     let creditOrVoucher = '';
     if (isCredit) {
@@ -697,14 +696,14 @@
       const totNet = round2(totComm + totDeduct);
       const month = o.confirmedAt ? String(o.confirmedAt).slice(0, 7) : '';
       const snap = !isBuyer ? `<div class="commission-snap">
-        <div class="commission-snap-head"><span class="cs-title">${icon('chart', 'icon-sm')}平台月结佣金快照<span class="read-tag">${icon('lock', 'icon-sm')}仅供应商与平台可见，买家端严禁透出</span></span><span>${esc(commissionStatusText(o))}</span></div>
+        <div class="commission-snap-head"><span class="cs-title">${icon('chart', 'icon-sm')}平台月结佣金快照</span><span>${esc(commissionStatusText(o))}</span></div>
         <div class="table-wrap"><table class="el-table">
-          <thead><tr><th>商品 / 规格</th><th class="num">折后行实付额</th><th class="num">固化服务费率(store[commission_rate])</th><th class="num">计提佣金</th><th class="num">退佣冲减</th><th class="num">净应缴佣金</th><th>归属账期月</th></tr></thead>
-          <tbody>${lines.map(l => `<tr><td><div class="cell-main">${esc(l.x.name)}</div><div class="cell-sub">${esc(l.x.spec)} ×${l.x.qty}${l.x.preConfirmRefundAmount ? ` · 收货前退款 -${money(l.x.preConfirmRefundAmount)}` : ''}</div></td><td class="num">${money(l.base)}${l.x.preConfirmRefundAmount ? `<div class="cell-sub">原 ${money(l.x.payAmount)}</div>` : ''}</td><td class="num">${o.commissionRateSnapshot}%</td><td class="num">${money(l.comm)}</td><td class="num ${l.deduct < 0 ? 'text-red' : ''}">${l.deduct < 0 ? money(l.deduct) : money(0)}</td><td class="num"><b>${money(l.net)}</b></td><td><span class="nowrap">${month || '待确认收货'}</span>${o.arBillNo ? '' : '<div class="cell-sub">待账单回写</div>'}</td></tr>`).join('')}
+          <thead><tr><th>商品 / 规格</th><th class="num">折后行实付额</th><th class="num">固化服务费率</th><th class="num">计提佣金</th><th class="num">退佣冲减</th><th class="num">净应缴佣金</th><th>归属账期月</th></tr></thead>
+          <tbody>${lines.map(l => `<tr><td><div class="cell-main">${esc(l.x.name)}</div><div class="cell-sub">${esc(l.x.spec)} ×${l.x.qty}${l.x.preConfirmRefundAmount ? ` · 收货前退款 -${money(l.x.preConfirmRefundAmount)}` : ''}</div></td><td class="num">${money(l.base)}${l.x.preConfirmRefundAmount ? `<div class="cell-sub">原 ${money(l.x.payAmount)}</div>` : ''}</td><td class="num">${o.commissionRateSnapshot}%</td><td class="num">${money(l.comm)}</td><td class="num ${l.deduct < 0 ? 'text-red' : ''}">${l.deduct < 0 ? money(l.deduct) : money(0)}</td><td class="num"><b>${money(l.net)}</b></td><td><span class="nowrap">${month || '待确认收货'}</span>${o.arBillNo ? '' : '<div class="cell-sub">待账单生成</div>'}</td></tr>`).join('')}
             <tr class="snap-total-row"><td>合计</td><td class="num">${money(totBase)}</td><td class="num">${o.commissionRateSnapshot}%</td><td class="num">${money(totComm)}</td><td class="num ${totDeduct < 0 ? 'text-red' : ''}">${totDeduct < 0 ? money(totDeduct) : money(0)}</td><td class="num">${money(totNet)}</td><td>${month || '—'}</td></tr>
           </tbody>
         </table></div>
-        <div class="info-box" style="border-radius:0;border-left:0;border-right:0;border-bottom:0;">备注：运费 ${money(o.freightAmount)} <b>不参与计佣</b>，售后退运费不冲佣；行级佣金固定取下单时 <code>store[commission_rate]</code> 快照，商品调价或后续调整费率均不回刷本单；确认收货前部分退款时按 (行实付额 − 收货前累计商品退款额) × 固化费率重算。</div>
+        <div class="info-box" style="border-radius:0;border-left:0;border-right:0;border-bottom:0;">备注：运费 ${money(o.freightAmount)} <b>不参与计佣</b>，售后退运费不冲佣；行级佣金固定取下单时服务费率快照，商品调价或后续调整费率均不影响本单；确认收货前部分退款时按 (行实付额 − 收货前累计商品退款额) × 固化费率重算。</div>
       </div>` : '';
       const accountLine = isBuyer ? '' : `<div class="cs-row"><span class="k">供应商对公账户快照</span><span class="v">${esc((o.supplierBankSnapshot || DB.SUPPLIERS[o.supplierId].bank).bank)} · 尾号 ${App.tail4((o.supplierBankSnapshot || DB.SUPPLIERS[o.supplierId].bank).accountNo)}</span></div>`;
       const billLink = o.arBillNo
@@ -725,20 +724,20 @@
         timeRows = `<div class="cs-row"><span class="k">自动收货规则</span><span class="v">供应商提交发货后 15 天自动确认收货（每日 00:15 扫描）</span></div>`;
       }
       const ruleCard = isBuyer
-        ? `<div class="credit-rule-card"><b>信用支付规则</b><br>· 下单时原子占用信用额度并扣减 SKU 可售数量，发货 / 签收不释放额度；<br>· 仅未发货取消 / 拒单、售后退款（以对应账单未还余额为上限）、供应商财务核销收款可释放额度；<br>· 信用订单下单后不可改价 / 改运费，不复用旧 T/T 付款凭证；<br>· 售后退款不退回在线资金，优先冲减账单并释放未还额度；超出未还余额的溢收部分由供应商线下对公退还，不释放信用额度；<br>· 收货后售后退款仅限确认收货后 15 天内申请，超期后请与供应商线下协商。</div>`
-        : `<div class="credit-rule-card"><b>信用订单结算与佣金规则</b><br>· 下单时原子占用信用额度并扣减 SKU 轻库存；仅未发货取消 / 拒单、售后退款（以账单未还余额为上限）、财务核销收款三类出口释放额度；<br>· 确认收货即生成应收账单并逐行计提平台佣金（按折后行商品实付额 × 固化费率），与货款是否核销完全解耦；<br>· 运费不参与计佣、退运费不冲佣；售后退货按行商品退款额冲减佣金，单行累计退佣不超过原计提佣金；<br>· 信用订单下单后严禁改价、输入运费、运费异议，后续调价或调佣率均不回刷本单。</div>`;
+        ? `<div class="credit-rule-card"><b>信用支付规则</b><br>· 下单时占用信用额度，仅未发货取消、售后退款或财务核销收款后释放额度；<br>· 确认收货后生成应收账单，售后退款优先冲减账单，超出未还余额部分由供应商线下退还；<br>· 运费不参与计佣、退运费不冲佣；售后退款仅限确认收货后 15 天内申请。</div>`
+        : `<div class="credit-rule-card"><b>信用订单结算与佣金规则</b><br>· 下单时占用信用额度，仅未发货取消、售后退款或财务核销收款后释放额度；<br>· 确认收货后生成应收账单并按行计提平台佣金，与货款是否核销无关；<br>· 运费不参与计佣、退运费不冲佣；售后退款仅限确认收货后 15 天内申请。</div>`;
       creditOrVoucher = `<div class="detail-section">
-        <div class="detail-section-head"><h3>${icon('credit', 'icon-sm')}信用支付与结算信息</h3><span class="read-tag">${icon('lock', 'icon-sm')}${isBuyer ? '买家视图' : '含佣金快照 · 仅供应商与平台可见'}</span></div>
+        <div class="detail-section-head"><h3>${icon('credit', 'icon-sm')}信用支付与结算信息</h3></div>
         <div class="detail-section-body">
           <div class="credit-settle-box">
             <div class="credit-settle-left">
-              <div class="cs-row"><span class="k">支付方式</span><span class="v">信用额度支付（payType = CREDIT）</span></div>
+              <div class="cs-row"><span class="k">支付方式</span><span class="v">信用额度支付</span></div>
               <div class="cs-row"><span class="k">账期天数快照</span><span class="v">确认收货后 ${o.paymentTermDaysSnapshot} 天到期</span></div>
               ${timeRows}
               <div class="cs-row"><span class="k">已释放信用额度</span><span class="v">${o.creditReleased > 0 ? money(o.creditReleased) : money(0)}</span></div>
               <div class="cs-row"><span class="k">关联应收账单</span><span class="v">${billLink}</span></div>
               ${accountLine}
-              ${o.status === 'COMPLETED' && !o.arBillNo ? `<div class="info-box amber mt-8">${icon('warning', 'icon-sm')} 账单异步回写空窗口：暂不支持提交或同意收货后售后退款，请稍后点击「刷新」重试。</div>` : ''}
+              ${o.status === 'COMPLETED' && !o.arBillNo ? `<div class="info-box amber mt-8">${icon('warning', 'icon-sm')} 信用账单正在生成中，暂不支持提交或同意收货后售后退款，请稍后刷新重试。</div>` : ''}
             </div>
             ${ruleCard}
           </div>
@@ -747,7 +746,7 @@
       </div>`;
     } else {
       const tt = o.oldTt || {}; const stMeta = tt.voucherStatus === 'PENDING_AUDIT' ? ['待审核', 'warning'] : tt.voucherStatus === 'APPROVED' ? ['已通过', 'success'] : ['已驳回', 'danger'];
-      creditOrVoucher = `<div class="detail-section"><div class="detail-section-head"><h3>${icon('doc', 'icon-sm')}支付凭证（旧 T/T 外贸流程）</h3><span class="read-tag">存量流程 · 信用订单不复用</span></div><div class="detail-section-body"><div class="tt-voucher-box"><div class="tt-thumb">银行回单<br>占位图</div><div class="grow"><div class="flex-center gap-8 wrap"><b>付款凭证号：${esc(tt.voucherNo || '—')}</b>${tag(stMeta[0], stMeta[1])}</div><div class="cell-sub mt-4">提交时间：${esc(tt.submitTime || '—')} · 已核销金额：${'$' + num(tt.paidAmount || 0)}</div><div class="cell-sub">旧 T/T 流程保留「付款凭证 / 凭证审核状态」及「输入运费 / 运费异议 / 查看发票」；信用订单已彻底隔离，绝不复用以上字段。</div></div><button class="link-btn" data-action="p08-view-tt-voucher" data-order="${o.orderNo}">查看凭证</button></div></div></div>`;
+      creditOrVoucher = `<div class="detail-section"><div class="detail-section-head"><h3>${icon('doc', 'icon-sm')}支付凭证（旧 T/T 外贸流程）</h3></div><div class="detail-section-body"><div class="tt-voucher-box"><div class="tt-thumb">银行回单</div><div class="grow"><div class="flex-center gap-8 wrap"><b>付款凭证号：${esc(tt.voucherNo || '—')}</b>${tag(stMeta[0], stMeta[1])}</div><div class="cell-sub mt-4">提交时间：${esc(tt.submitTime || '—')} · 已核销金额：${'$' + num(tt.paidAmount || 0)}</div></div><button class="link-btn" data-action="p08-view-tt-voucher" data-order="${o.orderNo}">查看凭证</button></div></div></div>`;
     }
     return orderInfo + receiverInfo + logisticsInfo + creditOrVoucher;
   }
@@ -763,7 +762,7 @@
       else if (isCredit && o.status === 'WAIT_RECEIVE') { const pend = buyerPendingRefund(o.orderNo); actionsHtml = `<button class="btn btn-sm" data-action="p05-view-logistics" data-order="${o.orderNo}">查看物流</button><button class="btn btn-primary btn-sm" data-action="p05-aftersale" data-order="${o.orderNo}">售后审核${pend ? `（${pend.refundNo}）` : ''}</button>`; }
       else if (isCredit && o.status === 'COMPLETED') actionsHtml = `<button class="btn btn-primary btn-sm" data-action="p05-view-bill" data-order="${o.orderNo}">查看信用账单</button><button class="btn btn-sm" data-action="p05-aftersale" data-order="${o.orderNo}">售后审核</button>`;
     } else {
-      if (isCredit && o.status === 'WAIT_SHIP') actionsHtml = `<button class="btn btn-danger-plain btn-sm" data-action="p08-cancel" data-order="${o.orderNo}">取消订单（秒取消）</button>`;
+      if (isCredit && o.status === 'WAIT_SHIP') actionsHtml = `<button class="btn btn-danger-plain btn-sm" data-action="p08-cancel" data-order="${o.orderNo}">取消订单</button>`;
       else if (isCredit && o.status === 'WAIT_RECEIVE') { const pend = buyerPendingRefund(o.orderNo); const expired = false; actionsHtml = `<button class="btn btn-sm" data-action="p08-logistics" data-order="${o.orderNo}">查看物流</button>${pend ? `<button class="btn btn-sm" disabled title="售后处理中，已暂停自动确认收货">确认收货</button><button class="btn btn-sm" disabled title="该订单已有处理中的售后申请">申请售后</button>` : `<button class="btn btn-primary btn-sm" data-action="p08-confirm-receive" data-order="${o.orderNo}">确认收货</button><button class="btn btn-sm" data-action="p08-aftersale" data-order="${o.orderNo}">申请售后</button>`}`; }
       else if (isCredit && o.status === 'COMPLETED') {
         const pending = buyerPendingRefund(o.orderNo);
@@ -790,7 +789,7 @@
     if (o.arBillNo) { App.refresh(); return; }
     const b = App.generateBillForOrder(o.orderNo);
     App.refresh();
-    if (b) App.toast(`账单已生成并回写：${b.billNo}，原「账单生成中」兜底已切换为查看信用账单链接`, 'success', 3200);
+    if (b) App.toast(`账单已生成：${b.billNo}`, 'success', 3200);
     else App.toast('账单生成失败或订单尚未确认收货，请稍后重试', 'warning', 2600);
   };
 })();
